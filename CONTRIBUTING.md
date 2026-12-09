@@ -1,5 +1,7 @@
 # Contributing
 
+**English** | [ไทย](CONTRIBUTING.th.md)
+
 Thanks for helping. This is a small tool that deletes things from people's disks, so the bar is: **never make it more dangerous**.
 
 ## Ground rules

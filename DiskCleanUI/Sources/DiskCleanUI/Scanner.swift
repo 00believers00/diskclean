@@ -195,7 +195,7 @@ enum Scanner {
 
     static func buildItems(_ d: Discovery) -> [CleanItem] {
         var items: [CleanItem] = []
-        func fixed(_ id: String, _ name: String, _ tier: Tier, _ path: String, contentsOnly: Bool = false, note: String? = nil) {
+        func fixed(_ id: String, _ name: LocText, _ tier: Tier, _ path: String, contentsOnly: Bool = false, note: LocText? = nil) {
             guard exists(path) else { return }
             let t = Target(path: path, contentsOnly: contentsOnly)
             items.append(CleanItem(id: id, name: name, tier: tier, targets: [t], measure: [t], note: note))
@@ -204,15 +204,15 @@ enum Scanner {
         // 🔴 ลบได้ทันที
         fixed("gradle", "Gradle cache", .safe, h + "/.gradle/caches")
         fixed("crash", "Crash reports", .safe, h + "/Library/Logs/DiagnosticReports", contentsOnly: true)
-        fixed("cache", "~/.cache (cache รวมของ toolchain)", .safe, h + "/.cache")
+        fixed("cache", LocText("~/.cache (shared toolchain cache)", "~/.cache (cache รวมของ toolchain)"), .safe, h + "/.cache")
         fixed("dartserver", "Dart analysis server", .safe, h + "/.dartServer")
         fixed("sonarlint", "SonarLint", .safe, h + "/.sonarlint")
         fixed("deriveddata", "Xcode DerivedData", .safe, h + "/Library/Developer/Xcode/DerivedData")
-        fixed("wallpaper", "วิดีโอ wallpaper (aerial)", .safe, h + "/Library/Application Support/com.apple.wallpaper",
-              note: "โหลดกลับมาเองเมื่อเลือกภาพพื้นหลังแบบ aerial อีกครั้ง")
+        fixed("wallpaper", LocText("Wallpaper videos (aerial)", "วิดีโอ wallpaper (aerial)"), .safe, h + "/Library/Application Support/com.apple.wallpaper",
+              note: LocText("Downloads again when you pick an aerial wallpaper.", "โหลดกลับมาเองเมื่อเลือกภาพพื้นหลังแบบ aerial อีกครั้ง"))
         if !d.rustTargets.isEmpty {
             let ts = d.rustTargets.map { Target(path: $0) }
-            items.append(CleanItem(id: "rust", name: "Rust target/ (\(ts.count) โปรเจกต์)", tier: .safe, targets: ts, measure: ts))
+            items.append(CleanItem(id: "rust", name: LocText("Rust target/ (\(ts.count) projects)", "Rust target/ (\(ts.count) โปรเจกต์)"), tier: .safe, targets: ts, measure: ts))
         }
         // 🟡 ลบได้ แต่ต้อง download/build ใหม่
         items += Toolchains.goCacheItems(d)
@@ -224,34 +224,34 @@ enum Scanner {
                 commands: [["/usr/bin/xcrun", "simctl", "delete", "unavailable"],
                            ["/usr/bin/xcrun", "simctl", "runtime", "delete", "all"]],
                 measure: [t],
-                note: "โหลด runtime กลับ ~8 GB ผ่าน Xcode → Settings → Components"))
+                note: LocText("Re-download runtimes (~8 GB) in Xcode → Settings → Components.", "โหลด runtime กลับ ~8 GB ผ่าน Xcode → Settings → Components")))
         }
         fixed("avd", "Android AVD / emulator", .rebuildable, h + "/.android/avd")
         if exists("/opt/homebrew/bin/brew") {
             let t = Target(path: h + "/Library/Caches/Homebrew")
             items.append(CleanItem(id: "brew", name: "Homebrew cleanup --prune=all", tier: .rebuildable, targets: [],
                                    commands: [["/opt/homebrew/bin/brew", "cleanup", "--prune=all"]], measure: [t],
-                                   note: "ขนาดที่โชว์คือ cache ของ brew — ไม่รวม uninstall (llvm ฯลฯ ต้องทำเอง)"))
+                                   note: LocText("Size shown is the brew cache only; uninstalls (llvm etc.) are manual steps.", "ขนาดที่โชว์คือ cache ของ brew — ไม่รวม uninstall (llvm ฯลฯ ต้องทำเอง)")))
         }
         fixed("pub", "pub cache", .rebuildable, h + "/.pub-cache")
-        fixed("pods", "CocoaPods repos", .rebuildable, h + "/.cocoapods/repos", note: "`pod install` จะ clone กลับมาเอง")
+        fixed("pods", "CocoaPods repos", .rebuildable, h + "/.cocoapods/repos", note: LocText("`pod install` clones it again.", "`pod install` จะ clone กลับมาเอง"))
         fixed("pnpm", "pnpm store", .rebuildable, h + "/Library/pnpm/store")
         fixed("npm", "npm cache", .rebuildable, h + "/.npm/_cacache")
         // 🔵 ลบได้บางส่วน
         fixed("chrome", "Google Chrome cache", .partial, h + "/Library/Caches/Google/Chrome",
-              note: "history / password / bookmark ไม่ถูกแตะ")
+              note: LocText("History, passwords and bookmarks are not touched.", "history / password / bookmark ไม่ถูกแตะ"))
         fixed("adobe", "Adobe cache", .partial, h + "/Library/Caches/Adobe")
         fixed("teams", "Microsoft Teams cache", .partial,
               h + "/Library/Containers/com.microsoft.teams2/Data/Library/Application Support/Microsoft Teams")
         if !d.flutterDirs.isEmpty {
             let ts = d.flutterDirs.map { Target(path: $0) }
             items.append(CleanItem(id: "flutterbuilds", name: "Flutter project builds", tier: .partial, targets: ts, measure: ts,
-                                   note: "build, .dart_tool, ephemeral, .symlinks, ios/Pods ของทุกโปรเจกต์ใน ~/Documents"))
+                                   note: LocText("build, .dart_tool, ephemeral, .symlinks, ios/Pods of every project in ~/Documents.", "build, .dart_tool, ephemeral, .symlinks, ios/Pods ของทุกโปรเจกต์ใน ~/Documents")))
         }
         if !d.nodeDirs.isEmpty {
             let ts = d.nodeDirs.map { Target(path: $0) }
             items.append(CleanItem(id: "nodebuilds", name: "node_modules + .next", tier: .partial, targets: ts, measure: ts,
-                                   note: "ต้อง npm/pnpm install ใหม่ตอนเปิดโปรเจกต์"))
+                                   note: LocText("Run npm/pnpm install again when you open the project.", "ต้อง npm/pnpm install ใหม่ตอนเปิดโปรเจกต์")))
         }
         return items
     }
@@ -265,21 +265,21 @@ enum Scanner {
     static func baseManualItems() -> [ManualItem] {
         [
             ManualItem(id: "claude", name: "Claude app VM", path: home + "/Library/Application Support/Claude",
-                       reason: "เป็น VM ของแอปที่กำลังรันอยู่ — ลบตอนเปิดอยู่ = แอปเจ๊ง ต้องปิดแอป Claude ก่อน แล้วค่อยลบ vm_bundles",
-                       short: "ปิดแอป Claude ก่อน แล้วค่อยลบ vm_bundles",
-                       command: "rm -rf ~/Library/Application\\ Support/Claude/vm_bundles   # ปิดแอป Claude ก่อน"),
+                       reason: LocText("This is the VM of the running app. Deleting it while the app is open crashes it; quit the Claude app first, then delete vm_bundles.", "เป็น VM ของแอปที่กำลังรันอยู่ — ลบตอนเปิดอยู่ = แอปเจ๊ง ต้องปิดแอป Claude ก่อน แล้วค่อยลบ vm_bundles"),
+                       short: LocText("Quit the Claude app first, then delete vm_bundles", "ปิดแอป Claude ก่อน แล้วค่อยลบ vm_bundles"),
+                       command: "rm -rf ~/Library/Application\\ Support/Claude/vm_bundles   # " + L("quit the Claude app first", "ปิดแอป Claude ก่อน")),
             ManualItem(id: "docker", name: "Docker.raw",
                        path: home + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw",
-                       reason: "ลบไฟล์นี้ = หายทั้ง image และ volume (volume อาจมี database จริง) — เป็น sparse file ขนาดบนกระดาษ 60 GB แต่จริง ~9.3 GB",
-                       short: "ลบแล้ว image และ volume หายทั้งหมด",
-                       command: "docker volume ls   # เช็กก่อน\ndocker system prune -a --volumes   # ยังเสีย volume นะ"),
+                       reason: LocText("Deleting this file removes every image and volume (volumes may hold real databases). It is a sparse file: 60 GB on paper, about 9.3 GB actually used.", "ลบไฟล์นี้ = หายทั้ง image และ volume (volume อาจมี database จริง) — เป็น sparse file ขนาดบนกระดาษ 60 GB แต่จริง ~9.3 GB"),
+                       short: LocText("Deleting removes all images and volumes", "ลบแล้ว image และ volume หายทั้งหมด"),
+                       command: "docker volume ls   # " + L("check first", "เช็กก่อน") + "\ndocker system prune -a --volumes   # " + L("this still destroys volumes", "ยังเสีย volume นะ")),
             ManualItem(id: "dotnet", name: ".NET", path: "/usr/local/share/dotnet",
-                       reason: "อยู่นอก home ต้องสิทธิ์ root",
-                       short: "อยู่นอก home ต้องใช้สิทธิ์ root",
+                       reason: LocText("Outside the home folder; needs root.", "อยู่นอก home ต้องสิทธิ์ root"),
+                       short: LocText("Outside home, needs root", "อยู่นอก home ต้องใช้สิทธิ์ root"),
                        command: "sudo rm -rf /usr/local/share/dotnet"),
             ManualItem(id: "downloads", name: "Downloads", path: home + "/Downloads",
-                       reason: "มีไฟล์งานจริงปน (เช่น firmware ECU .pat) ไม่ใช่มีแต่ installer — ดูแล้วเลือกเอง",
-                       short: "มีไฟล์งานจริงปนอยู่ ดูแล้วเลือกเอง",
+                       reason: LocText("Contains real work files (e.g. ECU firmware .pat), not just installers. Review and choose yourself.", "มีไฟล์งานจริงปน (เช่น firmware ECU .pat) ไม่ใช่มีแต่ installer — ดูแล้วเลือกเอง"),
+                       short: LocText("Has real work files, review first", "มีไฟล์งานจริงปนอยู่ ดูแล้วเลือกเอง"),
                        command: "ls -lhS ~/Downloads | head -30"),
         ]
     }

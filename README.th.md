@@ -72,7 +72,7 @@ bash scripts/clean/clean_rust.sh                    # ลบ target/ ของ�
 
 ### แอป
 
-DiskCleanUI อยู่บน menu bar และเปิดหน้าต่างได้ **สแกน** จะวัดขนาดจริงบนดิสก์ (`du -sk`) ของ `/System/Volumes/Data` หา pin ของเวอร์ชัน แล้วแสดงทุกอย่างตามระดับ เปิด **Dry run** ไว้จนกว่าจะอ่านแล้วว่าจะลบอะไร สแกนหาโปรเจกต์ใน `~/Documents` ส่วน **Report** จะรัน `scripts/report/disk_report.py` แล้วแสดงผล แอปหา repo จาก `Contents/Resources/repo_root.txt` ที่ `make_app.sh` เขียนไว้ ถ้าย้าย checkout ให้ build แอปใหม่
+DiskCleanUI อยู่บน menu bar และเปิดหน้าต่างได้ **สแกน** จะวัดขนาดจริงบนดิสก์ (`du -sk`) ของ `/System/Volumes/Data` หา pin ของเวอร์ชัน แล้วแสดงทุกอย่างตามระดับ เปิด **Dry run** ไว้จนกว่าจะอ่านแล้วว่าจะลบอะไร สแกนหาโปรเจกต์ใน `~/Documents` ส่วน **Report** จะรัน `scripts/report/disk_report.py` แล้วแสดงผล แอปหา repo จาก `Contents/Resources/repo_root.txt` ที่ `make_app.sh` เขียนไว้ ถ้าย้าย checkout ให้ build แอปใหม่ แอปมีให้เลือกทั้งภาษาอังกฤษและไทย สลับได้ที่ตัวเลือก **EN / ไทย** บน toolbar ของหน้าต่าง และเมื่อเปิดครั้งแรกจะใช้ภาษาตามภาษาของระบบ
 
 #### ส่วนเวอร์ชัน
 
@@ -279,7 +279,7 @@ du -sh /Library/Developer/* | sort -rh
 ## เอกสาร
 
 - [อ่านเลขดิสก์ให้ถูกก่อนลบ](docs/reading-disk-usage.th.md): กับดัก `df /`, sparse file, `du` นับ hardlink เกิน, ที่ต้องใช้ root, APFS snapshot และ container
-- ร่วมพัฒนา: [CONTRIBUTING.md](CONTRIBUTING.md) ประวัติเวอร์ชัน: [CHANGELOG.md](CHANGELOG.md)
+- ร่วมพัฒนา: [CONTRIBUTING.th.md](CONTRIBUTING.th.md) ประวัติเวอร์ชัน: [CHANGELOG.th.md](CHANGELOG.th.md)
 
 ## License
 

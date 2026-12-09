@@ -26,7 +26,7 @@ enum Shell {
         let ob = Box(), eb = Box()
         let group = DispatchGroup()
         do { try p.run() } catch {
-            return ShellResult(status: -1, out: "", err: "รันไม่ได้: \(exe) — \(error.localizedDescription)")
+            return ShellResult(status: -1, out: "", err: L("Could not run \(exe) — \(error.localizedDescription)", "รันไม่ได้: \(exe) — \(error.localizedDescription)"))
         }
         group.enter()
         DispatchQueue.global().async { ob.data = o.fileHandleForReading.readDataToEndOfFile(); group.leave() }

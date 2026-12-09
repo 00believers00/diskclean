@@ -8,9 +8,9 @@ enum Tier: Int, Comparable {
 
     var title: String {
         switch self {
-        case .safe: return "ลบได้ทันที"
-        case .rebuildable: return "ลบได้ แต่ต้อง download/build ใหม่"
-        case .partial: return "ลบได้บางส่วน"
+        case .safe: return L("Safe to delete", "ลบได้ทันที")
+        case .rebuildable: return L("Rebuild needed", "ลบได้ แต่ต้อง download/build ใหม่")
+        case .partial: return L("Partly deletable", "ลบได้บางส่วน")
         }
     }
 }
@@ -24,7 +24,7 @@ struct Target: Hashable {
 
 struct CleanItem: Identifiable {
     let id: String
-    var name: String
+    var name: LocText
     var tier: Tier
     /// สิ่งที่จะถูกลบจริง (ว่างได้ ถ้าใช้ commands)
     var targets: [Target]
@@ -32,9 +32,9 @@ struct CleanItem: Identifiable {
     var commands: [[String]] = []
     /// path ที่ใช้วัดขนาดด้วย du
     var measure: [Target]
-    var note: String? = nil
+    var note: LocText? = nil
     /// ไม่ใช่ nil = ติ๊กไม่ได้ (pinned / ใหม่สุด)
-    var lockedReason: String? = nil
+    var lockedReason: LocText? = nil
     var sizeKB: Int64? = nil   // nil = กำลังวัด
     /// โปรเจกต์ที่ pin เวอร์ชันนี้ (ใช้แสดงในส่วน "ล็อกไว้")
     var pinnedBy: [String] = []
@@ -42,9 +42,9 @@ struct CleanItem: Identifiable {
     var group: String? = nil
     var kind: String? = nil
     /// ป้ายสั้น ๆ ข้างชื่อ เช่น default, ใหม่สุด, Need setup
-    var tags: [String] = []
+    var tags: [LocText] = []
     /// เหตุผลล็อกอื่น ๆ นอกจาก pin (active / ใหม่สุด / implicit pin) แสดงต่อท้าย "ใช้โดย …"
-    var lockExtra: [String] = []
+    var lockExtra: [LocText] = []
     /// ตัวแปร environment ของ commands (เช่น JAVA_HOME ของ sdkmanager)
     var env: [String: String] = [:]
     /// true = รัน commands ก่อน ถ้า path ยังอยู่ค่อยลบ directory แทน (fallback) แล้ว log ว่าใช้อะไร
@@ -64,10 +64,10 @@ struct CleanItem: Identifiable {
 /// รายการที่ "ต้องทำเอง" — read-only ไม่มี checkbox
 struct ManualItem: Identifiable {
     let id: String
-    let name: String
+    let name: LocText
     let path: String
-    let reason: String
-    var short: String = ""
+    let reason: LocText
+    var short: LocText = ""
     let command: String
     var sizeKB: Int64? = nil
 }
@@ -76,20 +76,20 @@ struct MissingPin: Identifiable {
     var id: String { label }
     let label: String          // เช่น "18", ">=0.8 <0.11"
     let projects: [String]
-    var note: String = ""
+    var note: LocText = ""
 }
 
 /// หนึ่งกลุ่มในส่วน "เวอร์ชัน" — items อยู่ใน AppState.items (กรองด้วย group == id)
 struct VersionGroup: Identifiable {
     let id: String
-    let title: String
+    let title: LocText
     var icon: String = "shippingbox"
-    var notes: [String] = []        // บรรทัดอธิบายใต้หัวกลุ่ม
-    var warning: String? = nil      // บรรทัดเดียวที่เห็นบนจอ (เฉพาะที่เปลี่ยนสิ่งที่ผู้ใช้ทำ)
-    var warningHelp: String = ""   // คำอธิบายเต็มใน tooltip
-    var kinds: [(id: String, title: String)] = []
+    var notes: [LocText] = []        // บรรทัดอธิบายใต้หัวกลุ่ม
+    var warning: LocText? = nil      // บรรทัดเดียวที่เห็นบนจอ (เฉพาะที่เปลี่ยนสิ่งที่ผู้ใช้ทำ)
+    var warningHelp: LocText = ""   // คำอธิบายเต็มใน tooltip
+    var kinds: [(id: String, title: LocText)] = []
     var missing: [MissingPin] = []  // pin ที่ไม่มีเวอร์ชันนั้นติดตั้งอยู่
-    var missingTitle = "pin แต่ไม่ได้ติดตั้ง"
+    var missingTitle = LocText("Pinned but not installed", "pin แต่ไม่ได้ติดตั้ง")
 }
 
 struct Discovery {

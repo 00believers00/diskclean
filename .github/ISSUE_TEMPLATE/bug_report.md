@@ -5,6 +5,8 @@ title: "[bug] "
 labels: bug
 ---
 
+**English** | [ไทย](bug_report.th.md)
+
 **What happened**
 
 **What you expected**

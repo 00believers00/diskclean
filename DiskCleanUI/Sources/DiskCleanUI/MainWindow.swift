@@ -6,13 +6,13 @@ enum AppSection: Hashable, CaseIterable {
 
     var title: String {
         switch self {
-        case .overview: return "ภาพรวม"
-        case .safe: return "ลบได้ทันที"
-        case .rebuild: return "ต้อง build ใหม่"
-        case .partial: return "เลือกเอง"
-        case .versions: return "เวอร์ชัน"
-        case .manual: return "ต้องทำเอง"
-        case .report: return "รายงาน"
+        case .overview: return L("Overview", "ภาพรวม")
+        case .safe: return L("Safe to delete", "ลบได้ทันที")
+        case .rebuild: return L("Rebuild needed", "ต้อง build ใหม่")
+        case .partial: return L("Pick yourself", "เลือกเอง")
+        case .versions: return L("Versions", "เวอร์ชัน")
+        case .manual: return L("Do it yourself", "ต้องทำเอง")
+        case .report: return L("Report", "รายงาน")
         }
     }
     var icon: String {
@@ -36,9 +36,9 @@ enum AppSection: Hashable, CaseIterable {
     }
     var blurb: String {
         switch self {
-        case .safe: return "ลบแล้วไม่เสียอะไร ระบบสร้างใหม่เอง"
-        case .rebuild: return "ลบได้ แต่ต้อง download หรือ build ใหม่ตอนใช้ครั้งหน้า"
-        case .partial: return "ลบได้บางส่วน ดูรายการแล้วเลือกเอง"
+        case .safe: return L("Nothing is lost; the system recreates it.", "ลบแล้วไม่เสียอะไร ระบบสร้างใหม่เอง")
+        case .rebuild: return L("Safe to delete, but it is downloaded or rebuilt on next use.", "ลบได้ แต่ต้อง download หรือ build ใหม่ตอนใช้ครั้งหน้า")
+        case .partial: return L("Part of it can be deleted. Review the list and choose.", "ลบได้บางส่วน ดูรายการแล้วเลือกเอง")
         default: return ""
         }
     }
@@ -56,6 +56,7 @@ struct WindowAccessor: NSViewRepresentable {
 }
 
 struct MainWindow: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
 
     var body: some View {
@@ -93,6 +94,7 @@ struct MainWindow: View {
                     .resizable()
                     .frame(width: 22, height: 22)
             }
+            ToolbarItem(placement: .primaryAction) { LanguagePicker() }
         }
         .frame(minWidth: 820, minHeight: 540)
         .background(WindowAccessor { s.mainWindow = $0 })
@@ -120,6 +122,7 @@ struct MainWindow: View {
 // MARK: ภาพรวม
 
 struct OverviewPane: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
 
     var body: some View {
@@ -140,8 +143,8 @@ struct OverviewPane: View {
         VStack(alignment: .leading, spacing: 14) {
             freeHero
             DiskBar(disk: s.disk, reclaimKB: 0, indeterminate: false)
-            Text("กด สแกน เพื่อดูว่าลบอะไรได้บ้าง").foregroundStyle(.secondary)
-            Button("สแกน") { s.scan() }.buttonStyle(PrimaryButtonStyle()).controlSize(.large)
+            Text(L("Press Scan to see what can be deleted", "กด สแกน เพื่อดูว่าลบอะไรได้บ้าง")).foregroundStyle(.secondary)
+            Button(L("Scan", "สแกน")) { s.scan() }.buttonStyle(PrimaryButtonStyle()).controlSize(.large)
             Spacer()
         }
     }
@@ -151,10 +154,10 @@ struct OverviewPane: View {
             freeHero
             DiskBar(disk: s.disk, reclaimKB: 0, indeterminate: true)
             HStack {
-                Text("วัด \(s.currentPath)").font(.caption).foregroundStyle(.secondary)
+                Text(L("Measuring \(s.currentPath)", "วัด \(s.currentPath)")).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                Button("ยกเลิก") { s.cancelScan() }.controlSize(.small)
+                Button(L("Cancel", "ยกเลิก")) { s.cancelScan() }.controlSize(.small)
             }
             Spacer()
         }
@@ -162,7 +165,7 @@ struct OverviewPane: View {
 
     var freeHero: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("ว่าง").font(.title3).foregroundStyle(.secondary)
+            Text(L("Free", "ว่าง")).font(.title3).foregroundStyle(.secondary)
             Text(s.disk.map { Fmt.size($0.freeKB) } ?? "…")
                 .font(.system(size: 34, weight: .medium, design: .rounded)).monospacedDigit()
         }
@@ -171,19 +174,19 @@ struct OverviewPane: View {
     var results: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("คืนได้").font(.title3).foregroundStyle(.secondary)
+                Text(L("Reclaimable", "คืนได้")).font(.title3).foregroundStyle(.secondary)
                 Text(Fmt.size(s.selectedKB))
                     .font(.system(size: 34, weight: .medium, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Palette.teal)
                     .animation(.easeOut(duration: 0.35), value: s.selectedKB)
                 Spacer()
-                Button("สแกนใหม่") { s.scan() }.controlSize(.small)
+                Button(L("Scan again", "สแกนใหม่")) { s.scan() }.controlSize(.small)
             }
             if s.offerableKB < 1024 * 1024 {
-                Text("เครื่องค่อนข้างสะอาดแล้ว").font(.callout).foregroundStyle(.secondary)
+                Text(L("This machine is already fairly clean", "เครื่องค่อนข้างสะอาดแล้ว")).font(.callout).foregroundStyle(.secondary)
             }
             if let d = s.disk {
-                Text("ว่าง \(Fmt.size(d.freeKB)) · ใช้ \(Fmt.size(d.usedKB))")
+                Text(L("Free \(Fmt.size(d.freeKB)) · Used \(Fmt.size(d.usedKB))", "ว่าง \(Fmt.size(d.freeKB)) · ใช้ \(Fmt.size(d.usedKB))"))
                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             Divider()
@@ -197,6 +200,7 @@ struct OverviewPane: View {
 /// แท่งดิสก์จริง: บน→ล่าง = ว่าง / คืนได้ / ล็อกไว้ / ข้อมูลจริง สัดส่วนตรงตามขนาดจริง ไม่มี floor
 /// band ที่บางกว่า 3pt วาดตามจริง แล้วใช้เส้นนำไปหา label
 struct DiskColumn: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     let colW: CGFloat = 44
     let minGap: CGFloat = 40
@@ -208,12 +212,12 @@ struct DiskColumn: View {
         let reclaim = s.phase == .results ? min(s.selectedKB, d.usedKB) : 0
         let locked = s.phase == .results ? min(s.items.filter { $0.isLocked }.reduce(0) { $0 + ($1.sizeKB ?? 0) }, d.usedKB - reclaim) : 0
         let real = max(d.usedKB - reclaim - locked, 0)
-        var b = [Band(label: "ว่าง", value: Fmt.size(d.freeKB), kb: d.freeKB, kind: 0)]
+        var b = [Band(label: L("Free", "ว่าง"), value: Fmt.size(d.freeKB), kb: d.freeKB, kind: 0)]
         if s.phase == .results {
-            b.append(Band(label: "คืนได้", value: Fmt.size(reclaim), kb: reclaim, kind: 1))
-            b.append(Band(label: "ล็อกไว้", value: Fmt.size(locked), kb: locked, kind: 2))
+            b.append(Band(label: L("Reclaimable", "คืนได้"), value: Fmt.size(reclaim), kb: reclaim, kind: 1))
+            b.append(Band(label: L("Locked", "ล็อกไว้"), value: Fmt.size(locked), kb: locked, kind: 2))
         }
-        b.append(Band(label: s.phase == .results ? "ข้อมูลจริง" : "ใช้อยู่", value: Fmt.size(real), kb: real, kind: 3))
+        b.append(Band(label: s.phase == .results ? L("Your data", "ข้อมูลจริง") : L("Used", "ใช้อยู่"), value: Fmt.size(real), kb: real, kind: 3))
         return b
     }
 
@@ -278,10 +282,11 @@ struct DiskColumn: View {
 
 /// รายการ: ที่ลบได้ก่อน แล้วตามด้วยแถวเดียวที่พับไว้สำหรับรายการที่ล็อก
 struct ItemList: View {
+    @ObservedObject private var i18n = I18n.shared
     let items: [CleanItem]
     var body: some View {
         if items.isEmpty {
-            Text("ไม่พบอะไรให้ลบ").font(.caption).foregroundStyle(.secondary)
+            Text(L("Nothing to delete", "ไม่พบอะไรให้ลบ")).font(.caption).foregroundStyle(.secondary)
         } else {
             ScrollView {
                 VStack(spacing: 0) {
@@ -295,6 +300,7 @@ struct ItemList: View {
 }
 
 struct LockedGroup: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     let items: [CleanItem]
     var title: String? = nil
@@ -303,11 +309,11 @@ struct LockedGroup: View {
     func who(_ it: CleanItem) -> String {
         var parts: [String] = []
         if it.pinnedBy.isEmpty {
-            parts.append(it.lockedReason ?? "")
+            parts.append(it.lockedReason?.s ?? "")
         } else {
             let names = it.pinnedBy.map { ($0 as NSString).lastPathComponent }
-            parts.append("ใช้โดย " + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " และอีก \(names.count - 3)" : ""))
-            parts += it.lockExtra
+            parts.append(L("Used by ", "ใช้โดย ") + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more", " และอีก \(names.count - 3)") : ""))
+            parts += it.lockExtra.map { $0.s }
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -317,7 +323,7 @@ struct LockedGroup: View {
             Button { open.toggle() } label: {
                 HStack {
                     Image(systemName: "lock").font(.caption)
-                    Text(title ?? "\(items.count) รายการที่ล็อกไว้ (pin / active / ใหม่สุด)")
+                    Text(title ?? L("\(items.count) locked (pin / active / newest)", "\(items.count) รายการที่ล็อกไว้ (pin / active / ใหม่สุด)"))
                     Spacer()
                     Text(Fmt.size(items.reduce(0) { $0 + ($1.sizeKB ?? 0) })).monospacedDigit()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption)
@@ -330,7 +336,7 @@ struct LockedGroup: View {
                 ForEach(items) { it in
                     VStack(alignment: .leading, spacing: 1) {
                         HStack {
-                            Text(it.name).lineLimit(1)
+                            Text(it.name.s).lineLimit(1)
                             TagList(tags: it.tags)
                             Spacer(minLength: 8)
                             Text(Fmt.size(it.sizeKB ?? 0)).monospacedDigit().foregroundStyle(.secondary)
@@ -348,17 +354,19 @@ struct LockedGroup: View {
 }
 
 struct TagList: View {
-    let tags: [String]
+    @ObservedObject private var i18n = I18n.shared
+    let tags: [LocText]
     var body: some View {
         ForEach(tags, id: \.self) { t in
-            Text(t).font(.caption2).foregroundStyle(t == "Need setup" ? Palette.amber : Color.secondary)
+            Text(t.s).font(.caption2).foregroundStyle(t.en == "Need setup" ? Palette.amber : Color.secondary)
                 .padding(.horizontal, 5).padding(.vertical, 1)
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke((t == "Need setup" ? Palette.amber : Color.secondary).opacity(0.6), lineWidth: 0.5))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke((t.en == "Need setup" ? Palette.amber : Color.secondary).opacity(0.6), lineWidth: 0.5))
         }
     }
 }
 
 struct DeleteBar: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     /// ยอดที่เลือกอยู่ในหน้าปัจจุบัน (ปุ่มลบลบ "ทุกหน้าที่เลือกไว้" ไม่ใช่เฉพาะหน้านี้)
     var scopeKB: Int64 {
@@ -376,10 +384,10 @@ struct DeleteBar: View {
                 Toggle("Dry run", isOn: $s.dryRun).toggleStyle(.switch).controlSize(.small)
                 Spacer()
                 if wider {
-                    Text("หน้านี้ \(Fmt.size(scopeKB)) · รวมทุกหน้าที่เลือก \(Fmt.size(s.selectedKB))")
+                    Text(L("This page \(Fmt.size(scopeKB)) · all selected \(Fmt.size(s.selectedKB))", "หน้านี้ \(Fmt.size(scopeKB)) · รวมทุกหน้าที่เลือก \(Fmt.size(s.selectedKB))"))
                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
-                Button(s.busy ? "กำลังลบ …" : (wider ? "ลบที่เลือกทั้งหมด \(Fmt.size(s.selectedKB))" : "ลบ \(Fmt.size(s.selectedKB))")) { s.confirmAndDelete() }
+                Button(s.busy ? L("Deleting …", "กำลังลบ …") : (wider ? L("Delete selected \(Fmt.size(s.selectedKB))", "ลบที่เลือกทั้งหมด \(Fmt.size(s.selectedKB))") : L("Delete \(Fmt.size(s.selectedKB))", "ลบ \(Fmt.size(s.selectedKB))"))) { s.confirmAndDelete() }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(s.selectedItems.isEmpty || s.busy)
             }
@@ -393,6 +401,7 @@ struct DeleteBar: View {
 // MARK: ส่วนระดับ tier
 
 struct TierPane: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     let section: AppSection
 
@@ -407,7 +416,7 @@ struct TierPane: View {
                 ScanPrompt()
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("คืนได้").foregroundStyle(.secondary)
+                    Text(L("Reclaimable", "คืนได้")).foregroundStyle(.secondary)
                     Text(Fmt.size(kb)).font(.system(.title3, design: .rounded).weight(.medium))
                         .monospacedDigit().foregroundStyle(Palette.teal)
                 }
@@ -422,15 +431,16 @@ struct TierPane: View {
 }
 
 struct ScanPrompt: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(s.scanning ? "วัด \(s.currentPath)" : "กด สแกน เพื่อดูว่าลบอะไรได้บ้าง")
+            Text(s.scanning ? L("Measuring \(s.currentPath)", "วัด \(s.currentPath)") : L("Press Scan to see what can be deleted", "กด สแกน เพื่อดูว่าลบอะไรได้บ้าง"))
                 .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             if s.scanning {
-                Button("ยกเลิก") { s.cancelScan() }
+                Button(L("Cancel", "ยกเลิก")) { s.cancelScan() }
             } else {
-                Button("สแกน") { s.scan() }.buttonStyle(PrimaryButtonStyle()).controlSize(.large)
+                Button(L("Scan", "สแกน")) { s.scan() }.buttonStyle(PrimaryButtonStyle()).controlSize(.large)
             }
             Spacer()
         }
@@ -441,20 +451,21 @@ struct ScanPrompt: View {
 // MARK: เวอร์ชัน (fvm / nvm / Android SDK / Go)
 
 struct VersionsPane: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     var kb: Int64 { s.items.filter { $0.group != nil && !$0.isLocked }.reduce(0) { $0 + ($1.sizeKB ?? 0) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("เวอร์ชัน").font(.title2.weight(.medium))
+            Text(L("Versions", "เวอร์ชัน")).font(.title2.weight(.medium))
             if !s.hasScanned {
                 ScanPrompt()
             } else if s.groups.isEmpty {
-                Text("ไม่พบ fvm / nvm / Android SDK / Go ในเครื่องนี้").font(.callout).foregroundStyle(.secondary)
+                Text(L("fvm / nvm / Android SDK / Go not found on this machine", "ไม่พบ fvm / nvm / Android SDK / Go ในเครื่องนี้")).font(.callout).foregroundStyle(.secondary)
                 Spacer()
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("คืนได้").foregroundStyle(.secondary)
+                    Text(L("Reclaimable", "คืนได้")).foregroundStyle(.secondary)
                     Text(Fmt.size(kb)).font(.system(.title3, design: .rounded).weight(.medium))
                         .monospacedDigit().foregroundStyle(Palette.teal)
                 }
@@ -479,6 +490,7 @@ struct VersionsPane: View {
 }
 
 struct VersionGroupView: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     let group: VersionGroup
     @State private var showMissing = false
@@ -488,12 +500,12 @@ struct VersionGroupView: View {
         func ki(_ i: CleanItem) -> Int { group.kinds.firstIndex(where: { $0.id == i.kind }) ?? 99 }
         return xs.sorted { a, b in
             if ki(a) != ki(b) { return ki(a) < ki(b) }
-            return a.vkey != b.vkey ? Scanner.lessThan(b.vkey, a.vkey) : a.name < b.name
+            return a.vkey != b.vkey ? Scanner.lessThan(b.vkey, a.vkey) : a.name.s < b.name.s
         }
     }
     var helpText: String {
-        (["แสดงและลบเท่านั้น ไม่มีปุ่มสลับเวอร์ชัน — ตัวจัดการเวอร์ชันทำงานผ่าน PATH ใน shell profile ปุ่มใน GUI จะไม่เห็นผลหรือทำให้ terminal ไม่ตรงกัน"]
-         + group.notes).joined(separator: "\n")
+        ([L("Shows and deletes only; there is no version-switch button. Version managers work through PATH in your shell profile, so a button here would have no effect or leave your terminal out of sync.", "แสดงและลบเท่านั้น ไม่มีปุ่มสลับเวอร์ชัน — ตัวจัดการเวอร์ชันทำงานผ่าน PATH ใน shell profile ปุ่มใน GUI จะไม่เห็นผลหรือทำให้ terminal ไม่ตรงกัน")]
+         + group.notes.map { $0.s }).joined(separator: "\n")
     }
     var offerable: [CleanItem] { all.filter { !$0.isLocked } }
     var locked: [CleanItem] { ordered(all.filter { $0.isLocked }) }
@@ -502,22 +514,22 @@ struct VersionGroupView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: group.icon).foregroundStyle(.secondary)
-                Text(group.title).font(.headline)
+                Text(group.title.s).font(.headline)
                 Image(systemName: "info.circle").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 let off = offerable.reduce(Int64(0)) { $0 + ($1.sizeKB ?? 0) }
-                Text("ลบได้ \(off == 0 ? "0" : Fmt.size(off)) · ติดตั้ง \(Fmt.size(all.reduce(0) { $0 + ($1.sizeKB ?? 0) }))")
+                Text(L("Deletable \(off == 0 ? "0" : Fmt.size(off)) · installed \(Fmt.size(all.reduce(0) { $0 + ($1.sizeKB ?? 0) }))", "ลบได้ \(off == 0 ? "0" : Fmt.size(off)) · ติดตั้ง \(Fmt.size(all.reduce(0) { $0 + ($1.sizeKB ?? 0) }))"))
                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             .help(helpText)
             if let w = group.warning {
-                Text(w).font(.caption).foregroundStyle(Palette.amber).help(group.warningHelp)
+                Text(w.s).font(.caption).foregroundStyle(Palette.amber).help(group.warningHelp.s)
             }
             ForEach(group.kinds, id: \.id) { k in
                 let rows = ordered(offerable.filter { $0.kind == k.id })
                 if !rows.isEmpty {
                     if group.kinds.count > 1 {
-                        Text(k.title).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.top, 4).padding(.horizontal, 6)
+                        Text(k.title.s).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.top, 4).padding(.horizontal, 6)
                     }
                     ForEach(rows) { ItemRow(item: $0) }
                 }
@@ -527,7 +539,7 @@ struct VersionGroupView: View {
                 Button { showMissing.toggle() } label: {
                     HStack {
                         Image(systemName: "questionmark.circle").font(.caption)
-                        Text("\(group.missing.count) \(group.missingTitle)")
+                        Text("\(group.missing.count) \(group.missingTitle.s)")
                         Spacer()
                         Image(systemName: showMissing ? "chevron.up" : "chevron.down").font(.caption)
                     }
@@ -539,11 +551,11 @@ struct VersionGroupView: View {
                             HStack {
                                 Text(m.label).lineLimit(1)
                                 Spacer(minLength: 8)
-                                Text("\(m.projects.count) โปรเจกต์").font(.caption).foregroundStyle(.secondary)
+                                Text(L("\(m.projects.count) project\(m.projects.count == 1 ? "" : "s")", "\(m.projects.count) โปรเจกต์")).font(.caption).foregroundStyle(.secondary)
                             }
                             let names = m.projects.map { ($0 as NSString).lastPathComponent }
-                            Text("ใช้โดย " + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " และอีก \(names.count - 3)" : "")
-                                 + (m.note.isEmpty ? "" : " · " + m.note))
+                            Text(L("Used by ", "ใช้โดย ") + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more", " และอีก \(names.count - 3)") : "")
+                                 + (m.note.isEmpty ? "" : " · " + m.note.s))
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         }
                         .padding(.horizontal, 6)
@@ -558,14 +570,15 @@ struct VersionGroupView: View {
 // MARK: ต้องทำเอง
 
 struct ManualPane: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                Text("ต้องทำเอง").font(.title2.weight(.medium))
+                Text(L("Do it yourself", "ต้องทำเอง")).font(.title2.weight(.medium))
             }.foregroundStyle(Palette.amber)
-            Text("แอปไม่ลบให้ ปุ่มคัดลอกให้คำสั่งไปรันเองหลังเช็กแล้ว").font(.caption).foregroundStyle(.secondary)
+            Text(L("The app does not delete these. Copy the command and run it yourself after checking.", "แอปไม่ลบให้ ปุ่มคัดลอกให้คำสั่งไปรันเองหลังเช็กแล้ว")).font(.caption).foregroundStyle(.secondary)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) { ForEach(s.manual) { ManualRow(item: $0) } }
@@ -578,18 +591,19 @@ struct ManualPane: View {
 // MARK: รายงาน
 
 struct ReportPane: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("รายงาน").font(.title2.weight(.medium))
+                Text(L("Report", "รายงาน")).font(.title2.weight(.medium))
                 Spacer()
-                Button(s.reportRunning ? "กำลังรัน …" : "รัน report") { s.runReport() }
+                Button(s.reportRunning ? L("Running …", "กำลังรัน …") : L("Run report", "รัน report")) { s.runReport() }
                     .buttonStyle(PrimaryButtonStyle()).disabled(s.reportRunning)
             }
             Divider()
             if s.reportText.isEmpty && !s.reportRunning {
-                Text("กด รัน report เพื่อดูภาพรวมดิสก์แบบละเอียด").foregroundStyle(.secondary)
+                Text(L("Press Run report for a detailed disk overview", "กด รัน report เพื่อดูภาพรวมดิสก์แบบละเอียด")).foregroundStyle(.secondary)
                 Spacer()
             } else {
                 ScrollView {

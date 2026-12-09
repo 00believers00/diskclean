@@ -31,6 +31,8 @@ struct ToolchainDiscovery {
 enum Toolchains {
     static var home: String { Scanner.home }
     static var sdkRoot: String { home + "/Library/Android/sdk" }
+    /// A name that reads the same in both languages (a path, a version).
+    static func same(_ s: String) -> LocText { LocText(s, s) }
     static func isDir(_ p: String) -> Bool {
         var d: ObjCBool = false
         return FileManager.default.fileExists(atPath: p, isDirectory: &d) && d.boolValue
@@ -371,13 +373,17 @@ enum Toolchains {
 
     // MARK: lock helper
 
-    static func lock(_ item: inout CleanItem, pinned: [String], extras: [String]) {
+    static func lock(_ item: inout CleanItem, pinned: [String], extras: [LocText]) {
         if !pinned.isEmpty {
-            item.lockedReason = "pinned by \(pinned.count) projects"
+            let n = pinned.count
+            item.lockedReason = LocText(
+                "pinned by \(n) project\(n == 1 ? "" : "s")",
+                "ถูก pin โดย \(n) โปรเจกต์"
+            )
             item.pinnedBy = pinned.sorted()
             item.lockExtra = extras
         } else if !extras.isEmpty {
-            item.lockedReason = extras.joined(separator: " · ")
+            item.lockedReason = LocText(extras.map { $0.en }.joined(separator: " · "), extras.map { $0.th }.joined(separator: " · "))
         }
     }
 
@@ -396,17 +402,17 @@ enum Toolchains {
                 let base = pin.split(separator: "@").first.map(String.init) ?? pin
                 if v == pin || v == base { projs.formUnion(ps) }
             }
-            var item = CleanItem(id: "fvm:" + v, name: "Flutter SDK (fvm) " + v, tier: .rebuildable, targets: [t], measure: [t])
+            var item = CleanItem(id: "fvm:" + v, name: same("Flutter SDK (fvm) " + v), tier: .rebuildable, targets: [t], measure: [t])
             item.group = "fvm"; item.kind = "sdk"; item.vkey = vkey(v)
             if let fvm = d.tc.fvmBin { item.commands = [[fvm, "remove", v]]; item.commandFirst = true }
-            var extras: [String] = []
-            if v == defTarget { extras.append("global default ของ fvm"); item.tags.append("global") }
-            if v == newest { extras.append("ใหม่สุดที่ติดตั้ง"); item.tags.append("ใหม่สุด") }
+            var extras: [LocText] = []
+            if v == defTarget { extras.append(LocText("fvm global default", "global default ของ fvm")); item.tags.append("global") }
+            if v == newest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); item.tags.append(LocText("newest", "ใหม่สุด")) }
             if versions.contains(v), d.tc.fvmNeedSetup.contains(v) {
                 item.tags.append("Need setup")
-                item.note = "fvm รายงานว่า Need setup — ติดตั้งไม่สมบูรณ์ (ไม่มีไฟล์ version) ลบแล้วโหลดใหม่ได้"
+                item.note = LocText("fvm reports Need setup: incomplete install (no version file). Delete it and download again.", "fvm รายงานว่า Need setup — ติดตั้งไม่สมบูรณ์ (ไม่มีไฟล์ version) ลบแล้วโหลดใหม่ได้")
             }
-            if Scanner.versionKey(v) == nil { extras.append("channel / ชื่อไม่ใช่เลขเวอร์ชัน — ไม่เสนอให้ลบ") }
+            if Scanner.versionKey(v) == nil { extras.append(LocText("channel / name is not a version number — not offered for deletion", "channel / ชื่อไม่ใช่เลขเวอร์ชัน — ไม่เสนอให้ลบ")) }
             lock(&item, pinned: Array(projs), extras: extras)
             return item
         }
@@ -425,12 +431,12 @@ enum Toolchains {
             let k = key(v) ?? []
             var projs = Set<String>()
             for p in d.tc.nodePins where satisfies(p.spec, k) { projs.insert(p.project) }
-            var item = CleanItem(id: "node:" + v, name: "Node " + v + " (nvm)", tier: .rebuildable, targets: [t], measure: [t])
+            var item = CleanItem(id: "node:" + v, name: same("Node " + v + " (nvm)"), tier: .rebuildable, targets: [t], measure: [t])
             item.group = "node"; item.kind = "sdk"; item.vkey = k
-            var extras: [String] = []
-            if v == d.tc.nvmDefault { extras.append("default alias ของ nvm"); item.tags.append("default") }
-            if v == newest { extras.append("ใหม่สุดที่ติดตั้ง"); item.tags.append("ใหม่สุด") }
-            if key(v) == nil { extras.append("ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ") }
+            var extras: [LocText] = []
+            if v == d.tc.nvmDefault { extras.append(LocText("nvm default alias", "default alias ของ nvm")); item.tags.append("default") }
+            if v == newest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); item.tags.append(LocText("newest", "ใหม่สุด")) }
+            if key(v) == nil { extras.append(LocText("version name unreadable — not offered for deletion", "ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ")) }
             lock(&item, pinned: Array(projs), extras: extras)
             return item
         }
@@ -446,7 +452,7 @@ enum Toolchains {
 
         func make(kind: String, label: String, dir: String, name: String, pkg: String) -> CleanItem {
             let t = Target(path: sdkRoot + "/" + dir + "/" + name)
-            var it = CleanItem(id: "android:\(kind):\(name)", name: "Android \(label) \(name)", tier: .rebuildable, targets: [t], measure: [t])
+            var it = CleanItem(id: "android:\(kind):\(name)", name: same("Android \(label) \(name)"), tier: .rebuildable, targets: [t], measure: [t])
             it.group = "android"; it.kind = kind
             if useSM, let sm, let jh {
                 it.commands = [[sm, "--sdk_root=\(sdkRoot)", "--uninstall", pkg]]
@@ -464,15 +470,15 @@ enum Toolchains {
             it.vkey = vkey(v)
             var projs = Set<String>()
             for (pin, ps) in d.ndkPinMap where v == pin || v.hasPrefix(pin + ".") { projs.formUnion(ps) }
-            var extras: [String] = []
+            var extras: [LocText] = []
             if let fn = d.tc.flutterNdk, fn == v, let f = d.tc.flutterName {
-                extras.append("implicit pin: flutter.ndkVersion ของ Flutter \(f) ที่ใช้อยู่")
+                extras.append(LocText("implicit pin: flutter.ndkVersion of the active Flutter \(f)", "implicit pin: flutter.ndkVersion ของ Flutter \(f) ที่ใช้อยู่"))
             }
-            if v == ndkNewest { extras.append("ใหม่สุดที่ติดตั้ง"); it.tags.append("ใหม่สุด") }
-            if Scanner.versionKey(v) == nil { extras.append("ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ") }
+            if v == ndkNewest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); it.tags.append(LocText("newest", "ใหม่สุด")) }
+            if Scanner.versionKey(v) == nil { extras.append(LocText("version name unreadable — not offered for deletion", "ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ")) }
             lock(&it, pinned: Array(projs), extras: extras)
             if !it.isLocked, d.flutterNdkProjects > 0 {
-                it.note = "\(d.flutterNdkProjects) ไฟล์ใช้ flutter.ndkVersion → Gradle อาจโหลด NDK ใหม่ตอน build (ช้า แต่ไม่พัง)"
+                it.note = LocText("\(d.flutterNdkProjects) files use flutter.ndkVersion → Gradle may download the NDK again at build time (slow, but nothing breaks).", "\(d.flutterNdkProjects) ไฟล์ใช้ flutter.ndkVersion → Gradle อาจโหลด NDK ใหม่ตอน build (ช้า แต่ไม่พัง)")
             }
             items.append(it)
         }
@@ -483,9 +489,9 @@ enum Toolchains {
         for v in bts {
             var it = make(kind: "build-tools", label: "build-tools", dir: "build-tools", name: v, pkg: "build-tools;" + v)
             it.vkey = vkey(v)
-            var extras: [String] = []
-            if v == btNewest { extras.append("ใหม่สุดที่ติดตั้ง"); it.tags.append("ใหม่สุด") }
-            if Scanner.versionKey(v) == nil { extras.append("ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ") }
+            var extras: [LocText] = []
+            if v == btNewest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); it.tags.append(LocText("newest", "ใหม่สุด")) }
+            if Scanner.versionKey(v) == nil { extras.append(LocText("version name unreadable — not offered for deletion", "ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ")) }
             lock(&it, pinned: d.tc.buildTools[v] ?? [], extras: extras)
             items.append(it)
         }
@@ -499,14 +505,14 @@ enum Toolchains {
         let plNewest = pls.compactMap { api($0) }.max()
         for v in pls {
             var it = make(kind: "platforms", label: "platform", dir: "platforms", name: v, pkg: "platforms;" + v)
-            var extras: [String] = []
+            var extras: [LocText] = []
             var pinned: [String] = []
             if let a = api(v) {
                 it.vkey = [a]
                 pinned = d.tc.compileSdk[a] ?? []
-                if a == plNewest { extras.append("ใหม่สุดที่ติดตั้ง"); it.tags.append("ใหม่สุด") }
+                if a == plNewest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); it.tags.append(LocText("newest", "ใหม่สุด")) }
             } else {
-                extras.append("ชื่อไม่ใช่เลข API (preview / extension) — ไม่เสนอให้ลบ")
+                extras.append(LocText("name is not an API number (preview / extension) — not offered for deletion", "ชื่อไม่ใช่เลข API (preview / extension) — ไม่เสนอให้ลบ"))
             }
             lock(&it, pinned: pinned, extras: extras)
             items.append(it)
@@ -518,9 +524,9 @@ enum Toolchains {
         for v in cms {
             var it = make(kind: "cmake", label: "cmake", dir: "cmake", name: v, pkg: "cmake;" + v)
             it.vkey = vkey(v)
-            var extras: [String] = []
-            if v == cmNewest { extras.append("ใหม่สุดที่ติดตั้ง"); it.tags.append("ใหม่สุด") }
-            if Scanner.versionKey(v) == nil { extras.append("ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ") }
+            var extras: [LocText] = []
+            if v == cmNewest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); it.tags.append(LocText("newest", "ใหม่สุด")) }
+            if Scanner.versionKey(v) == nil { extras.append(LocText("version name unreadable — not offered for deletion", "ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ")) }
             lock(&it, pinned: d.tc.cmake[v] ?? [], extras: extras)
             items.append(it)
         }
@@ -576,16 +582,16 @@ enum Toolchains {
             .max(by: { Scanner.lessThan($0.1, $1.1) })?.0
         return all.map { s in
             let t = Target(path: s.path)
-            var it = CleanItem(id: "go:" + s.id, name: "Go " + s.ver + " — " + s.label, tier: .rebuildable,
+            var it = CleanItem(id: "go:" + s.id, name: LocText("Go " + s.ver + " — " + s.label, "Go " + s.ver + " — " + s.label), tier: .rebuildable,
                                targets: s.target ? [t] : [], commands: s.cmd.isEmpty ? [] : [s.cmd], measure: [t])
             it.group = "go"; it.kind = "sdk"
             let k = Scanner.versionKey(s.ver) ?? []
             it.vkey = k
-            var extras: [String] = []
-            if s.sudo { extras.append("ติดตั้งด้วย .pkg — ลบต้อง sudo ดู ต้องทำเอง"); it.tags.append(".pkg") }
-            if s.active { extras.append("เวอร์ชัน active ของ \(s.label.split(separator: " ").first.map(String.init) ?? "manager")"); it.tags.append("active") }
-            if s.id == newest { extras.append("ใหม่สุดที่ติดตั้ง"); it.tags.append("ใหม่สุด") }
-            if k.isEmpty { extras.append("ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ") }
+            var extras: [LocText] = []
+            if s.sudo { extras.append(LocText("installed with .pkg — deleting needs sudo, see Do it yourself", "ติดตั้งด้วย .pkg — ลบต้อง sudo ดู ต้องทำเอง")); it.tags.append(".pkg") }
+            if s.active { extras.append(LocText("active version of \(s.label.split(separator: " ").first.map(String.init) ?? "manager")", "เวอร์ชัน active ของ \(s.label.split(separator: " ").first.map(String.init) ?? "manager")")); it.tags.append("active") }
+            if s.id == newest { extras.append(LocText("newest installed", "ใหม่สุดที่ติดตั้ง")); it.tags.append(LocText("newest", "ใหม่สุด")) }
+            if k.isEmpty { extras.append(LocText("version name unreadable — not offered for deletion", "ชื่อเวอร์ชันอ่านไม่ได้ — ไม่เสนอให้ลบ")) }
             lock(&it, pinned: goPins(d, sdk: k), extras: extras)
             return it
         }
@@ -599,8 +605,8 @@ enum Toolchains {
             let p = bin + "/" + n
             guard !isDir(p) else { return nil }
             let t = Target(path: p)
-            var it = CleanItem(id: "gotool:" + n, name: n, tier: .rebuildable, targets: [t], measure: [t],
-                               note: "ติดตั้งด้วย go install — ติดตั้งกลับได้")
+            var it = CleanItem(id: "gotool:" + n, name: same(n), tier: .rebuildable, targets: [t], measure: [t],
+                               note: LocText("Installed with go install; can be installed again.", "ติดตั้งด้วย go install — ติดตั้งกลับได้"))
             it.group = "go"; it.kind = "tools"; it.preselect = false
             return it
         }
@@ -616,7 +622,7 @@ enum Toolchains {
                 items.append(CleanItem(
                     id: "gomod", name: "Go module cache", tier: .rebuildable, targets: [],
                     commands: [[go, "clean", "-modcache"]], measure: [t],
-                    note: "ลบด้วย go clean -modcache เท่านั้น — Go ตั้งไฟล์เป็น read-only, rm -rf จะล้มกลางทางและเหลือ cache พัง · module โหลดใหม่ตอน build",
+                    note: LocText("Delete with go clean -modcache only. Go makes the files read-only, so rm -rf fails halfway and leaves a broken cache. Modules download again at build time.", "ลบด้วย go clean -modcache เท่านั้น — Go ตั้งไฟล์เป็น read-only, rm -rf จะล้มกลางทางและเหลือ cache พัง · module โหลดใหม่ตอน build"),
                     env: env))
             }
             if let c = d.tc.goBuildCache, Scanner.exists(c) {
@@ -642,7 +648,7 @@ enum Toolchains {
 
     static func buildGroups(_ d: Discovery, items: [CleanItem]) -> [VersionGroup] {
         func has(_ g: String) -> Bool { items.contains { $0.group == g } }
-        func kinds(_ g: String, _ all: [(String, String)]) -> [(id: String, title: String)] {
+        func kinds(_ g: String, _ all: [(String, LocText)]) -> [(id: String, title: LocText)] {
             all.filter { k in items.contains { $0.group == g && $0.kind == k.0 } }.map { (id: $0.0, title: $0.1) }
         }
         var out: [VersionGroup] = []
@@ -650,9 +656,9 @@ enum Toolchains {
         if has("fvm") {
             var g = VersionGroup(id: "fvm", title: "Flutter — fvm", icon: "bird")
             g.kinds = kinds("fvm", [("sdk", "Flutter SDK")])
-            g.notes = ["ลบด้วย fvm remove <เวอร์ชัน> · อ่าน pin จาก .fvmrc (flutter) และ .fvm/fvm_config.json (flutterSdkVersion) · ไม่มีปุ่มสลับ global"]
+            g.notes = [LocText("Deletes with fvm remove <version> · pins are read from .fvmrc (flutter) and .fvm/fvm_config.json (flutterSdkVersion) · no global switch button", "ลบด้วย fvm remove <เวอร์ชัน> · อ่าน pin จาก .fvmrc (flutter) และ .fvm/fvm_config.json (flutterSdkVersion) · ไม่มีปุ่มสลับ global")]
             let setup = d.tc.fvmNeedSetup.filter { v in items.contains { $0.id == "fvm:" + v } }.sorted()
-            if !setup.isEmpty { g.notes.append("\(setup.joined(separator: ", ")): fvm รายงาน Need setup (ติดตั้งไม่สมบูรณ์)") }
+            if !setup.isEmpty { g.notes.append(LocText("\(setup.joined(separator: ", ")): fvm reports Need setup (incomplete install)", "\(setup.joined(separator: ", ")): fvm รายงาน Need setup (ติดตั้งไม่สมบูรณ์)")) }
             let installed = Set(Scanner.listDirs(home + "/fvm/versions"))
             g.missing = d.fvmPinMap.compactMap { (pin, ps) -> MissingPin? in
                 let base = pin.split(separator: "@").first.map(String.init) ?? pin
@@ -664,15 +670,15 @@ enum Toolchains {
         if has("node") {
             var g = VersionGroup(id: "node", title: "Node — nvm", icon: "hexagon")
             g.kinds = kinds("node", [("sdk", "Node")])
-            g.notes = ["ไม่มีปุ่มสลับ global: nvm เป็น shell function และ nvm use มีผลแค่ shell ที่เรียก ปุ่มใน GUI จะไม่เห็นผลอะไร",
-                       "ลบ = ลบโฟลเดอร์ใน ~/.nvm/versions/node · ช่วง engines.node ล็อกทุกเวอร์ชันที่เข้าเงื่อนไข ('24' ล็อก v24.x)"]
+            g.notes = [LocText("No global switch button: nvm is a shell function and nvm use only affects the shell that runs it, so a button here would do nothing.", "ไม่มีปุ่มสลับ global: nvm เป็น shell function และ nvm use มีผลแค่ shell ที่เรียก ปุ่มใน GUI จะไม่เห็นผลอะไร"),
+                       LocText("Delete removes the folder in ~/.nvm/versions/node · an engines.node range pins every matching version ('24' pins v24.x)", "ลบ = ลบโฟลเดอร์ใน ~/.nvm/versions/node · ช่วง engines.node ล็อกทุกเวอร์ชันที่เข้าเงื่อนไข ('24' ล็อก v24.x)")]
             let installed = Scanner.listDirs(nvmPaths()?.versions ?? "").map { vkey(String($0.dropFirst())) }
             var by: [String: Set<String>] = [:]
             for p in d.tc.nodePins where !installed.contains(where: { satisfies(p.spec, $0) }) {
                 by[p.spec + (p.source == "engines" ? "  (engines)" : "  (" + p.source + ")"), default: []].insert(p.project)
             }
             g.missing = by.map { MissingPin(label: $0.key, projects: $0.value.sorted()) }.sorted { $0.label < $1.label }
-            g.missingTitle = "pin แต่ไม่ได้ติดตั้ง — ไม่มีเวอร์ชันไหนเข้าเงื่อนไข"
+            g.missingTitle = LocText("pinned but not installed — no version matches", "pin แต่ไม่ได้ติดตั้ง — ไม่มีเวอร์ชันไหนเข้าเงื่อนไข")
             out.append(g)
         }
 
@@ -680,21 +686,23 @@ enum Toolchains {
             var g = VersionGroup(id: "android", title: "Android SDK", icon: "externaldrive")
             g.kinds = kinds("android", [("ndk", "NDK"), ("build-tools", "build-tools"), ("platforms", "platforms"), ("cmake", "cmake")])
             let how = sdkmanager() != nil && d.tc.javaHome != nil
-                ? "ลบด้วย sdkmanager --uninstall (JAVA_HOME = JBR ของ Android Studio / JDK ในเครื่อง) ถ้าไม่สำเร็จจะลบโฟลเดอร์แทนและ log ไว้"
-                : "ไม่พบ sdkmanager หรือ JDK → ลบโฟลเดอร์เวอร์ชันโดยตรง"
+                ? LocText("Deletes with sdkmanager --uninstall (JAVA_HOME = Android Studio JBR or a JDK on this machine). If that fails, the folder is deleted instead and logged.", "ลบด้วย sdkmanager --uninstall (JAVA_HOME = JBR ของ Android Studio / JDK ในเครื่อง) ถ้าไม่สำเร็จจะลบโฟลเดอร์แทนและ log ไว้")
+                : LocText("sdkmanager or JDK not found → deletes the version folder directly", "ไม่พบ sdkmanager หรือ JDK → ลบโฟลเดอร์เวอร์ชันโดยตรง")
             g.notes = [how,
-                       "กฎ: build-tools / platforms / cmake เก็บตัวใหม่สุดเสมอ + ตัวที่ gradle อ้าง (buildToolsVersion, compileSdk, targetSdk) — เสนอเฉพาะที่เหลือ · pin เหล่านี้เป็น pin แบบอ่อน เพราะหลายโปรเจกต์ไม่ระบุ buildToolsVersion"]
-            var w = "\(d.flutterNdkProjects) ไฟล์ gradle ใช้ flutter.ndkVersion ซึ่งไม่ได้เขียนเลขไว้ — ถือเป็น implicit pin ของ NDK ที่ Flutter ที่ใช้อยู่ resolve ให้ กลุ่ม NDK จึงอาจต้องใช้เวอร์ชันที่ไม่มีใคร pin ตรง ๆ"
+                       LocText("Rule: build-tools / platforms / cmake always keep the newest plus whatever gradle references (buildToolsVersion, compileSdk, targetSdk); only the rest is offered · these are soft pins because many projects do not set buildToolsVersion", "กฎ: build-tools / platforms / cmake เก็บตัวใหม่สุดเสมอ + ตัวที่ gradle อ้าง (buildToolsVersion, compileSdk, targetSdk) — เสนอเฉพาะที่เหลือ · pin เหล่านี้เป็น pin แบบอ่อน เพราะหลายโปรเจกต์ไม่ระบุ buildToolsVersion")]
+            var w = LocText("\(d.flutterNdkProjects) gradle files use flutter.ndkVersion without a number. This is an implicit pin on the NDK that the active Flutter resolves, so the NDK group may need a version nobody pins directly.", "\(d.flutterNdkProjects) ไฟล์ gradle ใช้ flutter.ndkVersion ซึ่งไม่ได้เขียนเลขไว้ — ถือเป็น implicit pin ของ NDK ที่ Flutter ที่ใช้อยู่ resolve ให้ กลุ่ม NDK จึงอาจต้องใช้เวอร์ชันที่ไม่มีใคร pin ตรง ๆ")
             if let f = d.tc.flutterName, let n = d.tc.flutterNdk {
-                w += " (Flutter \(f) → NDK \(n))"
+                let sfx = " (Flutter \(f) → NDK \(n))"
+                w = LocText(w.en + sfx, w.th + sfx)
                 let short = n.split(separator: ".").prefix(1).joined()
-                g.warning = "\(d.flutterNdkProjects) โปรเจกต์ใช้ NDK ตาม Flutter (ตอนนี้ \(short))"
+                g.warning = LocText("\(d.flutterNdkProjects) projects use the NDK that Flutter picks (now \(short))", "\(d.flutterNdkProjects) โปรเจกต์ใช้ NDK ตาม Flutter (ตอนนี้ \(short))")
             } else {
-                g.warning = "\(d.flutterNdkProjects) โปรเจกต์ใช้ NDK ตาม Flutter"
+                g.warning = LocText("\(d.flutterNdkProjects) projects use the NDK that Flutter picks", "\(d.flutterNdkProjects) โปรเจกต์ใช้ NDK ตาม Flutter")
             }
             if d.flutterNdkProjects == 0 { g.warning = nil }
             if let n = d.tc.flutterNdk, !items.contains(where: { $0.id == "android:ndk:" + n }) {
-                w += "\nFlutter ที่ใช้อยู่ต้องการ NDK \(n) ซึ่งยังไม่ได้ติดตั้ง — Gradle จะโหลดเอง"
+                let wx = LocText("\nThe active Flutter needs NDK \(n), which is not installed. Gradle will download it.", "\nFlutter ที่ใช้อยู่ต้องการ NDK \(n) ซึ่งยังไม่ได้ติดตั้ง — Gradle จะโหลดเอง")
+                w = LocText(w.en + wx.en, w.th + wx.th)
             }
             g.warningHelp = w
             out.append(g)
@@ -702,14 +710,14 @@ enum Toolchains {
 
         if has("go") {
             var g = VersionGroup(id: "go", title: "Go", icon: "chevron.left.forwardslash.chevron.right")
-            g.kinds = kinds("go", [("sdk", "SDK"), ("tools", "เครื่องมือใน go/bin")])
-            g.notes = ["SDK ที่ติดตั้งด้วย .pkg (/usr/local/go) ต้อง sudo → อยู่ใน ต้องทำเอง · cache ของ Go (module / build) ไม่ใช่เวอร์ชัน → อยู่ในหน้า ต้อง build ใหม่ / ลบได้ทันที",
-                       "go.mod ระบุเวอร์ชันขั้นต่ำ ไม่ใช่เวอร์ชันตายตัว: แอปล็อกเฉพาะ SDK ที่ตรงกับ directive (1.21 = go1.21.x, 1.21.6 = ตรงเป๊ะ)"]
+            g.kinds = kinds("go", [("sdk", "SDK"), ("tools", LocText("Tools in go/bin", "เครื่องมือใน go/bin"))])
+            g.notes = [LocText("An SDK installed with .pkg (/usr/local/go) needs sudo → listed under Do it yourself · Go caches (module / build) are not versions → they are on the Rebuild needed / Safe to delete pages", "SDK ที่ติดตั้งด้วย .pkg (/usr/local/go) ต้อง sudo → อยู่ใน ต้องทำเอง · cache ของ Go (module / build) ไม่ใช่เวอร์ชัน → อยู่ในหน้า ต้อง build ใหม่ / ลบได้ทันที"),
+                       LocText("go.mod states a minimum version, not an exact one: only SDKs matching the directive are pinned (1.21 = go1.21.x, 1.21.6 = exact match)", "go.mod ระบุเวอร์ชันขั้นต่ำ ไม่ใช่เวอร์ชันตายตัว: แอปล็อกเฉพาะ SDK ที่ตรงกับ directive (1.21 = go1.21.x, 1.21.6 = ตรงเป๊ะ)")]
             if !d.tc.goDirectives.isEmpty {
                 var cnt: [String: Int] = [:]
                 for x in d.tc.goDirectives where !x.isToolchain { cnt[x.version, default: 0] += 1 }
                 let s = cnt.sorted { Scanner.lessThan(vkey($1.key), vkey($0.key)) }.map { "\($0.key)×\($0.value)" }.joined(separator: " ")
-                g.notes.append("go.mod \(d.tc.goModFiles) ไฟล์: \(s)")
+                g.notes.append(LocText("go.mod \(d.tc.goModFiles) files: \(s)", "go.mod \(d.tc.goModFiles) ไฟล์: \(s)"))
             }
             let sdkKeys = items.filter { $0.group == "go" && $0.kind == "sdk" }.map { $0.vkey }.filter { !$0.isEmpty }
             if let top = sdkKeys.max(by: { Scanner.lessThan($0, $1) }) {
@@ -718,9 +726,9 @@ enum Toolchains {
                     if let k = Scanner.versionKey(x.version), cmp(k, top) > 0 { by[x.version, default: []].insert(x.project) }
                 }
                 g.missing = by.map { MissingPin(label: "go " + $0.key, projects: $0.value.sorted(),
-                                                 note: "ต้องการ Go ใหม่กว่าที่ติดตั้ง (สูงสุด \(top.map(String.init).joined(separator: ".")))") }
+                                                 note: LocText("Needs a newer Go than installed (up to \(top.map(String.init).joined(separator: ".")))", "ต้องการ Go ใหม่กว่าที่ติดตั้ง (สูงสุด \(top.map(String.init).joined(separator: ".")))")) }
                     .sorted { $0.label < $1.label }
-                g.missingTitle = "go.mod ที่ต้องการ Go ใหม่กว่าที่ติดตั้ง"
+                g.missingTitle = LocText("go.mod needs a newer Go than installed", "go.mod ที่ต้องการ Go ใหม่กว่าที่ติดตั้ง")
             }
             out.append(g)
         }
@@ -734,16 +742,16 @@ enum Toolchains {
         if FileManager.default.fileExists(atPath: "/usr/local/go/bin/go") {
             out.append(ManualItem(
                 id: "gosdk", name: "Go SDK (/usr/local/go)", path: "/usr/local/go",
-                reason: "ติดตั้งด้วย .pkg อยู่นอก home ต้องสิทธิ์ root · เช็กก่อนว่าไม่มีโปรเจกต์ที่ build ด้วยตัวนี้",
-                short: "ติดตั้งด้วย .pkg ต้อง sudo",
-                command: "sudo rm -rf /usr/local/go\nsudo rm -f /etc/paths.d/go   # ถ้ามี"))
+                reason: LocText("Installed with .pkg, outside the home folder; needs root. Check first that no project builds with it.", "ติดตั้งด้วย .pkg อยู่นอก home ต้องสิทธิ์ root · เช็กก่อนว่าไม่มีโปรเจกต์ที่ build ด้วยตัวนี้"),
+                short: LocText("Installed with .pkg, needs sudo", "ติดตั้งด้วย .pkg ต้อง sudo"),
+                command: "sudo rm -rf /usr/local/go\nsudo rm -f /etc/paths.d/go   # " + L("if present", "ถ้ามี")))
         }
         let jvm = "/Library/Java/JavaVirtualMachines"
         for n in Scanner.listDirs(jvm) where n.hasSuffix(".jdk") {
             out.append(ManualItem(
-                id: "jdk:" + n, name: "JDK " + String(n.dropLast(4)), path: jvm + "/" + n,
-                reason: "ติดตั้งระบบ อยู่นอก home ต้องสิทธิ์ root · เช็ก JAVA_HOME / Gradle ว่าไม่ได้ชี้มาที่ตัวนี้ (Android Studio ใช้ JBR ของตัวเอง)",
-                short: "JDK ระบบ ต้อง sudo",
+                id: "jdk:" + n, name: same("JDK " + String(n.dropLast(4))), path: jvm + "/" + n,
+                reason: LocText("System install, outside the home folder; needs root. Check that JAVA_HOME / Gradle do not point to it (Android Studio uses its own JBR).", "ติดตั้งระบบ อยู่นอก home ต้องสิทธิ์ root · เช็ก JAVA_HOME / Gradle ว่าไม่ได้ชี้มาที่ตัวนี้ (Android Studio ใช้ JBR ของตัวเอง)"),
+                short: LocText("System JDK, needs sudo", "JDK ระบบ ต้อง sudo"),
                 command: "sudo rm -rf '\(jvm)/\(n)'"))
         }
         // มี module cache แต่หา go ไม่เจอ → ให้คำสั่ง go clean ไปรันเอง (ห้าม rm -rf)
@@ -751,8 +759,8 @@ enum Toolchains {
         if goBinary() == nil, isDir(mod) {
             out.append(ManualItem(
                 id: "gomod-manual", name: "Go module cache", path: mod,
-                reason: "ไม่พบคำสั่ง go ในตำแหน่งที่แอปรู้จัก — ต้องลบด้วย go clean -modcache เท่านั้น (ไฟล์ read-only, rm -rf จะล้มกลางทาง)",
-                short: "ต้องใช้ go clean -modcache ห้าม rm -rf",
+                reason: LocText("The go command was not found where the app looks. Delete with go clean -modcache only (files are read-only, rm -rf fails halfway).", "ไม่พบคำสั่ง go ในตำแหน่งที่แอปรู้จัก — ต้องลบด้วย go clean -modcache เท่านั้น (ไฟล์ read-only, rm -rf จะล้มกลางทาง)"),
+                short: LocText("Use go clean -modcache, never rm -rf", "ต้องใช้ go clean -modcache ห้าม rm -rf"),
                 command: "go clean -modcache"))
         }
         return out

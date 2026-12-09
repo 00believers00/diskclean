@@ -5,6 +5,8 @@ title: "[feature] "
 labels: enhancement
 ---
 
+**English** | [ไทย](feature_request.th.md)
+
 **What would you like to clean or measure?**
 
 **How much space does it usually hold?** (measured size, if you have one)

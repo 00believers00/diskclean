@@ -69,7 +69,7 @@ Note: `clean_rust.sh` has no dry run and no prompt. It searches `~/Documents` (e
 
 ### The app
 
-DiskCleanUI lives in the menu bar and opens a window. **Scan** measures real on-disk size (`du -sk`) on `/System/Volumes/Data`, detects pinned versions, and lists everything by tier. Keep **Dry run** on until you have read what it will remove. It scans `~/Documents` for projects. The **Report** section runs `scripts/report/disk_report.py` and shows the output; the app finds the repo through `Contents/Resources/repo_root.txt`, written by `make_app.sh`, so rebuild the app if you move the checkout.
+DiskCleanUI lives in the menu bar and opens a window. **Scan** measures real on-disk size (`du -sk`) on `/System/Volumes/Data`, detects pinned versions, and lists everything by tier. Keep **Dry run** on until you have read what it will remove. It scans `~/Documents` for projects. The **Report** section runs `scripts/report/disk_report.py` and shows the output; the app finds the repo through `Contents/Resources/repo_root.txt`, written by `make_app.sh`, so rebuild the app if you move the checkout. The interface is available in English and Thai: switch with the **EN / ไทย** control in the window toolbar, and on first run the app follows your system language.
 
 #### The Versions section
 

@@ -14,7 +14,7 @@ final class AppState: ObservableObject {
     @Published var progressText = ""
     @Published var progressDone = 0
     @Published var progressTotal = 0
-    @Published var logLines: [String] = ["พร้อมแล้ว — กด สแกน เพื่อวัดขนาด (Dry run เปิดอยู่ จะไม่ลบอะไรจริง)"]
+    @Published var logLines: [String] = [L("Ready — press Scan to measure sizes (Dry run is on, nothing will be deleted)", "พร้อมแล้ว — กด สแกน เพื่อวัดขนาด (Dry run เปิดอยู่ จะไม่ลบอะไรจริง)")]
     @Published var disk: DiskUsage?
     @Published var pane: Pane = .log
     @Published var reportText = ""
@@ -77,22 +77,22 @@ final class AppState: ObservableObject {
     func doScan() async {
         scanning = true
         defer { scanning = false }
-        progressText = "ค้นหาโปรเจกต์ / pin ใน ~/Documents …"
+        progressText = L("Finding projects and pins in ~/Documents …", "ค้นหาโปรเจกต์ / pin ใน ~/Documents …")
         currentPath = "~/Documents"
         let wasCancelled = { Task.isCancelled }
         progressDone = 0; progressTotal = 0
-        log("— สแกน —")
+        log(L("— Scan —", "— สแกน —"))
         let d = await Scanner.discover()
         if wasCancelled() { cancelCleanup(); return }
         discovery = d
-        log("NDK pin: \(d.ndkPins.count) เวอร์ชัน จาก \(d.ndkPinProjects) โปรเจกต์ | flutter.ndkVersion: \(d.flutterNdkProjects) ไฟล์ | fvm pin: \(d.fvmPins.count) เวอร์ชัน จาก \(d.fvmPinFiles) ไฟล์")
-        log("Node pin: \(d.tc.nodePins.count) จาก \(d.tc.nodeFiles) ไฟล์ | go.mod: \(d.tc.goModFiles) ไฟล์ | Android refs: compileSdk/targetSdk \(d.tc.compileSdk.count) ค่า, buildTools \(d.tc.buildTools.count), cmake \(d.tc.cmake.count)")
+        log(L("NDK pins: \(d.ndkPins.count) versions from \(d.ndkPinProjects) projects | flutter.ndkVersion: \(d.flutterNdkProjects) files | fvm pins: \(d.fvmPins.count) versions from \(d.fvmPinFiles) files", "NDK pin: \(d.ndkPins.count) เวอร์ชัน จาก \(d.ndkPinProjects) โปรเจกต์ | flutter.ndkVersion: \(d.flutterNdkProjects) ไฟล์ | fvm pin: \(d.fvmPins.count) เวอร์ชัน จาก \(d.fvmPinFiles) ไฟล์"))
+        log(L("Node pins: \(d.tc.nodePins.count) from \(d.tc.nodeFiles) files | go.mod: \(d.tc.goModFiles) files | Android refs: compileSdk/targetSdk \(d.tc.compileSdk.count) values, buildTools \(d.tc.buildTools.count), cmake \(d.tc.cmake.count)", "Node pin: \(d.tc.nodePins.count) จาก \(d.tc.nodeFiles) ไฟล์ | go.mod: \(d.tc.goModFiles) ไฟล์ | Android refs: compileSdk/targetSdk \(d.tc.compileSdk.count) ค่า, buildTools \(d.tc.buildTools.count), cmake \(d.tc.cmake.count)"))
         var list = Scanner.buildItems(d)
         groups = Toolchains.buildGroups(d, items: list)
         items = list
         selected = []
         progressTotal = list.count
-        progressText = "วัดขนาดด้วย du -sk …"
+        progressText = L("Measuring sizes with du -sk …", "วัดขนาดด้วย du -sk …")
 
         var pending = Array(list.enumerated())
         await withTaskGroup(of: (Int, Int64).self) { group in
@@ -107,7 +107,7 @@ final class AppState: ObservableObject {
                 list[i].sizeKB = kb
                 items = list
                 progressDone += 1
-                progressText = "วัดขนาด \(progressDone)/\(progressTotal) …"
+                progressText = L("Measuring \(progressDone)/\(progressTotal) …", "วัดขนาด \(progressDone)/\(progressTotal) …")
                 if !Task.isCancelled { addNext() }
                 currentPath = pending.first?.element.measure.first.map { abbreviate($0.path) } ?? currentPath
             }
@@ -137,12 +137,12 @@ final class AppState: ObservableObject {
         await refreshDisk()
         progressText = ""
         let total = items.filter { !$0.isLocked }.reduce(Int64(0)) { $0 + ($1.sizeKB ?? 0) }
-        log("สแกนเสร็จ: \(items.count) รายการ, ลบได้รวม ≈ \(Fmt.gb(total)) (du — อาจนับ hardlink ซ้ำ) | ว่างตอนนี้ \(disk.map { Fmt.size($0.freeKB) } ?? "?")")
+        log(L("Scan done: \(items.count) items, ≈ \(Fmt.gb(total)) deletable (du — may double-count hardlinks) | free now \(disk.map { Fmt.size($0.freeKB) } ?? "?")", "สแกนเสร็จ: \(items.count) รายการ, ลบได้รวม ≈ \(Fmt.gb(total)) (du — อาจนับ hardlink ซ้ำ) | ว่างตอนนี้ \(disk.map { Fmt.size($0.freeKB) } ?? "?")"))
     }
 
     func cancelCleanup() {
         items = []; selected = []; hasScanned = false; progressText = ""; currentPath = ""
-        log("ยกเลิกสแกน")
+        log(L("Scan cancelled", "ยกเลิกสแกน"))
     }
 
     // MARK: delete
@@ -152,15 +152,15 @@ final class AppState: ObservableObject {
         guard !sel.isEmpty, !busy, !scanning else { return }
         var text = ""
         for it in sel {
-            text += "\(it.name)  \(it.sizeKB.map(Fmt.size) ?? "?")\n"
+            text += "\(it.name.s)  \(it.sizeKB.map(Fmt.size) ?? "?")\n"
             for t in it.targets { text += "    \(t.display)\n" }
             for c in it.commands { text += "    $ \(c.joined(separator: " "))\n" }
         }
         let alert = NSAlert()
         alert.messageText = dryRun
-            ? "Dry run: จำลองลบ \(Fmt.gb(selectedKB)) (ไม่ลบจริง)"
-            : "ลบ \(Fmt.gb(selectedKB)) — ย้อนกลับไม่ได้"
-        alert.informativeText = "รายการด้านล่างคือทุก path / คำสั่งที่จะถูกใช้ (ยอด du อาจนับ hardlink ซ้ำ ยอดจริงดูจาก df)"
+            ? L("Dry run: simulate deleting \(Fmt.gb(selectedKB)) (nothing is deleted)", "Dry run: จำลองลบ \(Fmt.gb(selectedKB)) (ไม่ลบจริง)")
+            : L("Delete \(Fmt.gb(selectedKB)) — cannot be undone", "ลบ \(Fmt.gb(selectedKB)) — ย้อนกลับไม่ได้")
+        alert.informativeText = L("Below is every path and command that will be used. du totals may double-count hardlinks; check df for the real figure.", "รายการด้านล่างคือทุก path / คำสั่งที่จะถูกใช้ (ยอด du อาจนับ hardlink ซ้ำ ยอดจริงดูจาก df)")
         let tv = NSTextView(frame: NSRect(x: 0, y: 0, width: 560, height: 300))
         tv.isEditable = false
         tv.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
@@ -169,11 +169,11 @@ final class AppState: ObservableObject {
         sv.hasVerticalScroller = true
         sv.documentView = tv
         alert.accessoryView = sv
-        alert.addButton(withTitle: dryRun ? "จำลอง (Dry run)" : "ลบเลย")
-        alert.addButton(withTitle: "ยกเลิก")
+        alert.addButton(withTitle: dryRun ? L("Simulate (Dry run)", "จำลอง (Dry run)") : L("Delete", "ลบเลย"))
+        alert.addButton(withTitle: L("Cancel", "ยกเลิก"))
         alert.alertStyle = dryRun ? .informational : .critical
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { log("ยกเลิก"); return }
+        guard alert.runModal() == .alertFirstButtonReturn else { log(L("Cancelled", "ยกเลิก")); return }
         Task { await performDelete(sel, dryRun: dryRun) }
     }
 
@@ -182,7 +182,7 @@ final class AppState: ObservableObject {
         defer { busy = false }
         let total = sel.reduce(Int64(0)) { $0 + ($1.sizeKB ?? 0) }
         let before = await Scanner.diskUsage()
-        log("— \(dryRun ? "DRY RUN" : "ลบจริง") \(sel.count) รายการ (du รวม \(Fmt.gb(sel.reduce(0) { $0 + ($1.sizeKB ?? 0) }))) —")
+        log(L("— \(dryRun ? "DRY RUN" : "Deleting") \(sel.count) items (du total \(Fmt.gb(sel.reduce(0) { $0 + ($1.sizeKB ?? 0) }))) —", "— \(dryRun ? "DRY RUN" : "ลบจริง") \(sel.count) รายการ (du รวม \(Fmt.gb(sel.reduce(0) { $0 + ($1.sizeKB ?? 0) }))) —"))
         let sink: (String) -> Void = { [weak self] s in DispatchQueue.main.async { self?.log(s) } }
         await Task.detached(priority: .utility) {
             Cleaner.run(items: sel, dryRun: dryRun, log: sink)
@@ -191,9 +191,9 @@ final class AppState: ObservableObject {
         if let b = before, let a = after {
             disk = a
             let delta = a.freeKB - b.freeKB
-            log("df \(Scanner.dataVolume): ว่างก่อน \(Fmt.size(b.freeKB)) → หลัง \(Fmt.size(a.freeKB)) = คืนจริง \(Fmt.gb(delta))\(dryRun ? " (dry run — ไม่ควรเปลี่ยน)" : "")")
+            log(L("df \(Scanner.dataVolume): free before \(Fmt.size(b.freeKB)) → after \(Fmt.size(a.freeKB)) = actually reclaimed \(Fmt.gb(delta))\(dryRun ? " (dry run — should not change)" : "")", "df \(Scanner.dataVolume): ว่างก่อน \(Fmt.size(b.freeKB)) → หลัง \(Fmt.size(a.freeKB)) = คืนจริง \(Fmt.gb(delta))\(dryRun ? " (dry run — ไม่ควรเปลี่ยน)" : "")"))
         }
-        resultLine = dryRun ? "จำลองลบ \(Fmt.size(total)) แล้ว (Dry run — ไม่ได้ลบจริง)" : "ลบแล้ว \(Fmt.size(total))"
+        resultLine = dryRun ? L("Simulated deleting \(Fmt.size(total)) (Dry run — nothing deleted)", "จำลองลบ \(Fmt.size(total)) แล้ว (Dry run — ไม่ได้ลบจริง)") : L("Deleted \(Fmt.size(total))", "ลบแล้ว \(Fmt.size(total))")
         if !dryRun {
             selected = []
             let r = resultLine
@@ -219,10 +219,10 @@ final class AppState: ObservableObject {
     func runReport() {
         guard !reportRunning else { return }
         guard let root = repoRoot() else {
-            reportText = "ไม่พบ scripts/report/disk_report.py (หา repo root ไม่เจอ)"; showReportWindow(); return
+            reportText = L("scripts/report/disk_report.py not found (could not locate the repo root)", "ไม่พบ scripts/report/disk_report.py (หา repo root ไม่เจอ)"); showReportWindow(); return
         }
         reportRunning = true; showReportWindow()
-        reportText = "กำลังรัน python3 scripts/report/disk_report.py (อาจใช้เวลาหลายนาที) …"
+        reportText = L("Running python3 scripts/report/disk_report.py (can take several minutes) …", "กำลังรัน python3 scripts/report/disk_report.py (อาจใช้เวลาหลายนาที) …")
         Task {
             let r = await Shell.run("/usr/bin/env", ["python3", "scripts/report/disk_report.py"], cwd: root, env: [
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
@@ -294,7 +294,7 @@ final class AppState: ObservableObject {
     func copy(_ s: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(s, forType: .string)
-        log("คัดลอกคำสั่งแล้ว: \(s.split(separator: "\n").first.map(String.init) ?? s)")
+        log(L("Copied command: \(s.split(separator: "\n").first.map(String.init) ?? s)", "คัดลอกคำสั่งแล้ว: \(s.split(separator: "\n").first.map(String.init) ?? s)"))
     }
 
     // MARK: --selftest (อ่านอย่างเดียว ไม่ลบอะไร)
@@ -312,18 +312,27 @@ final class AppState: ObservableObject {
         print("go.mod files=\(t.goModFiles) directives=\(t.goDirectives.map { $0.version }.sorted()) go=\(t.goBin ?? "-") modcache=\(t.goModCache ?? "-") gocache=\(t.goBuildCache ?? "-") gopath=\(t.goPath ?? "-")")
         print("android: compileSdk/targetSdk=\(t.compileSdk.keys.sorted()) buildTools=\(t.buildTools.keys.sorted()) cmake=\(t.cmake.keys.sorted()) flutter=\(t.flutterName ?? "-") ndk=\(t.flutterNdk ?? "-") java=\(t.javaHome ?? "-") sdkmanager=\(Toolchains.sdkmanager() ?? "-") fvm=\(t.fvmBin ?? "-") needSetup=\(t.fvmNeedSetup.sorted())")
         for g in groups {
-            print("GROUP \(g.id): warning=\(g.warning ?? "-") missing=\(g.missing.map { $0.label })")
+            print("GROUP \(g.id): warning=\(g.warning?.s ?? "-") missing=\(g.missing.map { $0.label })")
         }
         print("rust targets=\(d.rustTargets.count) flutter dirs=\(d.flutterDirs.count) node dirs=\(d.nodeDirs.count)")
         for it in items {
-            print("\(it.tier) | \(it.group ?? "-")/\(it.kind ?? "-") | \(it.name) | \(it.sizeKB.map(Fmt.size) ?? "?") | \(it.lockedReason ?? "selectable")\(it.pinnedBy.isEmpty ? "" : " [pins=\(it.pinnedBy.count)]")\(it.lockExtra.isEmpty ? "" : " +\(it.lockExtra)")\(it.tags.isEmpty ? "" : " #\(it.tags)")\(it.commands.isEmpty ? "" : " $ \(it.commands.map { $0.joined(separator: " ") })")")
+            print("\(it.tier) | \(it.group ?? "-")/\(it.kind ?? "-") | \(it.name.s) | \(it.sizeKB.map(Fmt.size) ?? "?") | \(it.lockedReason?.s ?? "selectable")\(it.pinnedBy.isEmpty ? "" : " [pins=\(it.pinnedBy.count)]")\(it.lockExtra.isEmpty ? "" : " +\(it.lockExtra.map { $0.s })")\(it.tags.isEmpty ? "" : " #\(it.tags.map { $0.s })")\(it.commands.isEmpty ? "" : " $ \(it.commands.map { $0.joined(separator: " ") })")")
         }
         if CommandLine.arguments.contains("--dry"), let _ = Optional(0) {
-            print("--- Cleaner dry run (dryRun=true เท่านั้น) ---")
+            print("--- Cleaner dry run (dryRun=true only) ---")
             let sel = items.filter { !$0.isLocked && ($0.group != nil || $0.id.hasPrefix("go")) }
             Cleaner.run(items: sel, dryRun: true, log: { print($0) })
         }
-        for m in manual { print("MANUAL | \(m.name) | \(m.sizeKB.map(Fmt.size) ?? "?")") }
+        for m in manual { print("MANUAL | \(m.name.s) | \(m.sizeKB.map(Fmt.size) ?? "?")") }
+        if CommandLine.arguments.contains("--both-langs") {
+            // Same stored items, resolved under each language: proves the strings are not frozen at scan time.
+            for lang in Lang.allCases {
+                I18n.shared.lang = lang
+                print("--- LANG \(lang.rawValue) (same scan results) ---")
+                for it in items.prefix(12) { print("  \(it.name.s) | \(it.lockedReason?.s ?? it.note?.s ?? "-")") }
+                for g in groups { print("  GROUP \(g.title.s) | \(g.warning?.s ?? "-") | missingTitle=\(g.missingTitle.s)") }
+            }
+        }
         fflush(stdout)
         exit(0)
     }

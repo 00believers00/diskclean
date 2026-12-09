@@ -8,48 +8,49 @@ enum Palette {
 
 /// แผงเล็กใน menu bar — ตัวช่วย: พื้นที่ว่าง, คืนได้, สแกนเร็ว, เปิดหน้าต่างหลัก
 struct CompactPanel: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("ว่าง").font(.body).foregroundStyle(.secondary)
+                Text(L("Free", "ว่าง")).font(.body).foregroundStyle(.secondary)
                 Text(s.disk.map { Fmt.size($0.freeKB) } ?? "…")
                     .font(.system(size: 34, weight: .medium, design: .rounded)).monospacedDigit()
             }
             DiskBar(disk: s.disk, reclaimKB: s.phase == .results ? s.selectedKB : 0, indeterminate: s.phase == .scanning)
             switch s.phase {
             case .idle:
-                Text("ยังไม่เคยสแกน").font(.caption).foregroundStyle(.secondary)
+                Text(L("Not scanned yet", "ยังไม่เคยสแกน")).font(.caption).foregroundStyle(.secondary)
             case .scanning:
-                Text("วัด \(s.currentPath)").font(.caption).foregroundStyle(.secondary)
+                Text(L("Measuring \(s.currentPath)", "วัด \(s.currentPath)")).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
             case .results:
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("คืนได้").font(.body).foregroundStyle(.secondary)
+                    Text(L("Reclaimable", "คืนได้")).font(.body).foregroundStyle(.secondary)
                     Text(Fmt.size(s.selectedKB)).font(.system(.title3, design: .rounded).weight(.medium))
                         .monospacedDigit().foregroundStyle(Palette.teal)
                 }
                 if let d = s.lastScan {
                     let f = RelativeDateTimeFormatter()
-                    let _ = (f.locale = Locale(identifier: "th_TH"), f.unitsStyle = .short)
-                    Text("สแกนเมื่อ " + f.localizedString(for: d, relativeTo: Date()))
+                    let _ = (f.locale = Locale(identifier: L("en_US", "th_TH")), f.unitsStyle = .short)
+                    Text(L("Scanned ", "สแกนเมื่อ ") + f.localizedString(for: d, relativeTo: Date()))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
             if s.phase == .scanning {
-                Button("ยกเลิก") { s.cancelScan() }.frame(maxWidth: .infinity)
+                Button(L("Cancel", "ยกเลิก")) { s.cancelScan() }.frame(maxWidth: .infinity)
             } else {
-                Button(s.phase == .idle ? "สแกน" : "สแกนใหม่") { s.scan() }
+                Button(s.phase == .idle ? L("Scan", "สแกน") : L("Scan again", "สแกนใหม่")) { s.scan() }
                     .buttonStyle(PrimaryButtonStyle(wide: true)).frame(maxWidth: .infinity)
             }
             Divider()
             HStack {
-                Button("เปิดหน้าต่าง") { s.reopenMainWindow(fallback: { openWindow(id: "main") }) }
+                Button(L("Open window", "เปิดหน้าต่าง")) { s.reopenMainWindow(fallback: { openWindow(id: "main") }) }
                     .buttonStyle(.plain)
                 Spacer()
-                Button("ออก") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button(L("Quit", "ออก")) { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
             .font(.caption)
         }
@@ -128,13 +129,14 @@ struct Hatch: View {
 }
 
 struct ItemRow: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     let item: CleanItem
 
     var tip: String {
         var t = item.displayPaths.map(abbreviate).joined(separator: "\n")
-        if let r = item.lockedReason { t += "\n🔒 " + r } else if let n = item.note { t += "\n" + n }
-        if !item.tags.isEmpty, item.lockedReason == nil, let n = item.note, !t.contains(n) { t += "\n" + n }
+        if let r = item.lockedReason { t += "\n🔒 " + r.s } else if let n = item.note { t += "\n" + n.s }
+        if !item.tags.isEmpty, item.lockedReason == nil, let n = item.note, !t.contains(n.s) { t += "\n" + n.s }
         return t
     }
 
@@ -149,7 +151,7 @@ struct ItemRow: View {
                 ))
                 .toggleStyle(.checkbox).labelsHidden().disabled(s.busy)
             }
-            Text(item.name).lineLimit(1).truncationMode(.tail)
+            Text(item.name.s).lineLimit(1).truncationMode(.tail)
             TagList(tags: item.tags)
             Spacer(minLength: 8)
             if let kb = item.sizeKB { Text(Fmt.size(kb)).monospacedDigit().foregroundStyle(item.isLocked ? .secondary : .primary) }
@@ -166,6 +168,7 @@ struct ItemRow: View {
 }
 
 struct ManualRow: View {
+    @ObservedObject private var i18n = I18n.shared
     @EnvironmentObject var s: AppState
     let item: ManualItem
 
@@ -173,17 +176,17 @@ struct ManualRow: View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack {
-                    Text(item.name)
+                    Text(item.name.s)
                     Spacer(minLength: 8)
                     if let kb = item.sizeKB { Text(Fmt.size(kb)).monospacedDigit().foregroundStyle(.secondary) }
                 }
-                Text(item.short).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.short.s).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Button { s.copy(item.command) } label: { Image(systemName: "doc.on.doc") }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
-                .help("คัดลอกคำสั่ง\n" + item.command)
+                .help(L("Copy command", "คัดลอกคำสั่ง") + "\n" + item.command)
         }
-        .help(abbreviate(item.path) + "\n" + item.reason)
+        .help(abbreviate(item.path) + "\n" + item.reason.s)
     }
 }
 
