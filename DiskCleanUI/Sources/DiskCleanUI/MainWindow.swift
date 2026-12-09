@@ -1,6 +1,21 @@
 import SwiftUI
 import AppKit
 
+/// "Used by app, api, web and 4 more" — the last path component of the first three
+/// projects, then a count of the rest.
+///
+/// Kept out of the view bodies on purpose. Built inline, the concatenation plus the
+/// ternary plus the two `L(...)` calls is one expression large enough that Swift's
+/// type checker gives up on it ("unable to type-check this expression in reasonable
+/// time") on a slower machine — it compiled here but failed on CI.
+fileprivate func usedByLine(_ paths: [String]) -> String {
+    let names = paths.map { ($0 as NSString).lastPathComponent }
+    let shown = names.prefix(3).joined(separator: ", ")
+    let rest = names.count - 3
+    let more = rest > 0 ? L(" and \(rest) more", " และอีก \(rest)") : ""
+    return L("Used by ", "ใช้โดย ") + shown + more
+}
+
 enum AppSection: Hashable, CaseIterable {
     case overview, safe, rebuild, partial, versions, manual, report
 
@@ -311,8 +326,7 @@ struct LockedGroup: View {
         if it.pinnedBy.isEmpty {
             parts.append(it.lockedReason?.s ?? "")
         } else {
-            let names = it.pinnedBy.map { ($0 as NSString).lastPathComponent }
-            parts.append(L("Used by ", "ใช้โดย ") + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more", " และอีก \(names.count - 3)") : ""))
+            parts.append(usedByLine(it.pinnedBy))
             parts += it.lockExtra.map { $0.s }
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -553,9 +567,8 @@ struct VersionGroupView: View {
                                 Spacer(minLength: 8)
                                 Text(L("\(m.projects.count) project\(m.projects.count == 1 ? "" : "s")", "\(m.projects.count) โปรเจกต์")).font(.caption).foregroundStyle(.secondary)
                             }
-                            let names = m.projects.map { ($0 as NSString).lastPathComponent }
-                            Text(L("Used by ", "ใช้โดย ") + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more", " และอีก \(names.count - 3)") : "")
-                                 + (m.note.isEmpty ? "" : " · " + m.note.s))
+                            let note = m.note.isEmpty ? "" : " · " + m.note.s
+                            Text(usedByLine(m.projects) + note)
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         }
                         .padding(.horizontal, 6)

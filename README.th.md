@@ -63,12 +63,13 @@ bash scripts/clean/clean_flutter.sh -n ~/Projects   # dry-run ก่อนเส
 bash scripts/clean/clean_flutter.sh ~/Projects      # ลบจริง
 bash scripts/clean/clean_node.sh ~/Projects         # ถาม y/n ก่อนลบ
 bash scripts/clean/clean_node.sh -y ~/Projects      # ไม่ถาม (ใช้ตอนรันอัตโนมัติ)
-bash scripts/clean/clean_rust.sh                    # ลบ target/ ของทุก Rust project
+bash scripts/clean/clean_rust.sh -n ~/Projects      # dry-run: แสดงรายการ target/ พร้อมขนาด
+bash scripts/clean/clean_rust.sh ~/Projects         # ถาม y/n ก่อนลบ (-y ข้ามการถาม)
 ```
 
 `clean_flutter.sh` มี `-m` ด้วย (manual mode: ลบไฟล์ build โดยไม่ต้องใช้ Flutter SDK)
 
-หมายเหตุ: `clean_rust.sh` **ไม่มี dry-run และไม่ถาม** ค้นหาใน `~/Documents` (แก้ path ในสคริปต์ถ้าโปรเจกต์อยู่ที่อื่น) และลบเฉพาะ `target/` ที่อยู่ข้าง `Cargo.toml`
+`clean_rust.sh` มี `-n` / `--dry-run`, `-y` / `--yes` และ `-h` / `--help` ส่วน path ไม่บังคับ ค่าเริ่มต้นคือ `~/Documents` และลบเฉพาะ `target/` ที่อยู่ข้าง `Cargo.toml`
 
 ### แอป
 

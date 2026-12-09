@@ -20,7 +20,6 @@ while [ $# -gt 0 ]; do
 done
 
 SEARCH_DIR="${1:-.}"
-TOTAL_FREED=0
 
 echo "🔍 กำลังค้นหาใน: $SEARCH_DIR"
 echo ""
@@ -48,7 +47,7 @@ echo ""
 if [ "$ASSUME_YES" -eq 1 ]; then
   echo "▶️  -y / --yes: ลบเลยไม่ถาม"
 else
-  read -p "ลบทั้งหมดเลยไหม? (y/n): " CONFIRM
+  read -r -p "ลบทั้งหมดเลยไหม? (y/n): " CONFIRM
   if [[ "$CONFIRM" != "y" && "$CONFIRM" != "Y" ]]; then
     echo "❌ ยกเลิก"
     exit 0

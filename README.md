@@ -60,12 +60,13 @@ bash scripts/clean/clean_flutter.sh -n ~/Projects   # dry run first, always
 bash scripts/clean/clean_flutter.sh ~/Projects      # really delete
 bash scripts/clean/clean_node.sh ~/Projects         # asks y/n before deleting
 bash scripts/clean/clean_node.sh -y ~/Projects      # no prompt (non-interactive use)
-bash scripts/clean/clean_rust.sh                    # delete target/ of every Rust project
+bash scripts/clean/clean_rust.sh -n ~/Projects      # dry run: list target/ folders and sizes
+bash scripts/clean/clean_rust.sh ~/Projects         # asks y/n before deleting (-y skips the prompt)
 ```
 
 `clean_flutter.sh` also takes `-m` (manual mode: delete build files without needing the Flutter SDK).
 
-Note: `clean_rust.sh` has no dry run and no prompt. It searches `~/Documents` (edit the path inside the script if your projects live elsewhere) and only removes `target/` folders that sit next to a `Cargo.toml`.
+`clean_rust.sh` takes `-n` / `--dry-run`, `-y` / `--yes` and `-h` / `--help`. The path is optional and defaults to `~/Documents`. It only removes `target/` folders that sit next to a `Cargo.toml`.
 
 ### The app
 
