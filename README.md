@@ -62,11 +62,14 @@ bash scripts/clean/clean_node.sh ~/Projects         # asks y/n before deleting
 bash scripts/clean/clean_node.sh -y ~/Projects      # no prompt (non-interactive use)
 bash scripts/clean/clean_rust.sh -n ~/Projects      # dry run: list target/ folders and sizes
 bash scripts/clean/clean_rust.sh ~/Projects         # asks y/n before deleting (-y skips the prompt)
+bash scripts/clean/clean_node.sh --lang th ~/Projects   # print Thai (en or th), on any of the three
 ```
 
 `clean_flutter.sh` also takes `-m` (manual mode: delete build files without needing the Flutter SDK).
 
 `clean_rust.sh` takes `-n` / `--dry-run`, `-y` / `--yes` and `-h` / `--help`. The path is optional and defaults to `~/Documents`. It only removes `target/` folders that sit next to a `Cargo.toml`.
+
+All three scripts print English or Thai. The language is chosen in this order: `--lang en|th` or the `DISKCLEAN_LANG` environment variable, then the locale (`LC_ALL`, `LC_MESSAGES`, `LANG`; Thai if any of them asks for Thai), then English. `-h` prints its usage in the selected language. An unknown value, such as `--lang xx`, exits with status 2.
 
 ### The app
 

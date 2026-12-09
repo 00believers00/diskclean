@@ -13,16 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An **EN / ไทย** segmented control in the main window toolbar. On first run the app follows the system language (Thai if the preferred language is Thai, English otherwise); the choice is saved in `UserDefaults` as `interfaceLanguage`. The menu bar panel deliberately has no switch.
 - A DiskClean logo (`docs/images/logo.png`) at the top of both READMEs, and an app icon (`DiskCleanUI/AppIcon.icns`) set through `CFBundleIconFile` and copied by `make_app.sh`. The window toolbar shows the icon.
 - Thai translations of `CONTRIBUTING`, `CHANGELOG` and the bug report and feature request issue templates, each linked from its English counterpart.
+- `clean_flutter.sh`, `clean_node.sh` and `clean_rust.sh` now print English or Thai instead of Thai only, through `say` and `t` helpers in the new `scripts/clean/_lang.sh`, which the scripts source. Each script gained a `--lang en|th` flag. The language comes from `--lang` or the `DISKCLEAN_LANG` environment variable, then from `LC_ALL`, `LC_MESSAGES` or `LANG` (Thai if any asks for Thai), then defaults to English. An unknown value exits with status 2. Existing flags are unchanged. Comments inside the scripts stay Thai, since they are for the maintainer.
 
 ### Changed
 - UI labels reworded so they no longer collide in English and match the README: `ล็อกไว้` is now "Locked" (was "Pinned", which clashed with the word *pin*), `ข้อมูลจริง` is now "Your data" (was "In use", which clashed with "Used"), and the `partial` tier reads "Partly deletable".
 - The lock reason now uses the singular for one project ("pinned by 1 project") and the plural otherwise ("pinned by 3 projects").
+- `clean_flutter.sh -h` now prints a proper bilingual usage block, in the selected language. It used to print the script's own top comment block with `sed -n '2,13p'`.
 
 ### Fixed
 - The CI build no longer fails with "the compiler is unable to type-check this expression in reasonable time" in `MainWindow.swift`. The text of the missing-pin row was a single large expression (two `L(...)` calls, `prefix(3).joined()`, a ternary and four `+` concatenations). It passed on fast machines and timed out on GitHub's runner. It is now the named function `usedByLine(_:)`, shared by both places that build that line.
 - `clean_rust.sh` could run shell code taken from a directory name. It pasted each path found by `find` into an `sh -c` string, so a folder name containing a quote, `;` or `$(...)` would have been executed by a script that runs `rm -rf`. It now reads `find -print0` output through a `read` loop and never builds a command from a path.
 - `clean_rust.sh` had no shebang, and deleted immediately with no dry run or prompt, unlike `clean_flutter.sh` and `clean_node.sh`. It now starts with `#!/usr/bin/env bash` and supports `-n` / `--dry-run`, `-y` / `--yes`, `-h` / `--help` and an optional path argument. It lists each `target/` with its size and a total before asking, and still only removes a `target/` that has a `Cargo.toml` beside it.
 - `clean_node.sh`: removed an unused `TOTAL_FREED` variable, and the confirmation prompt now uses `read -r` so backslashes in the answer are not altered.
+- `clean_flutter.sh` broke on project paths containing spaces or newlines, like `clean_rust.sh` before it. It found `pubspec.yaml` files with `find | xargs -n1 dirname | sort -u` (ShellCheck SC2038); it now uses `find -print0 | sort -z` read through a `while IFS= read -r -d ''` loop. A prefix strip, `${proj#$ROOT/}`, is now `${proj#"$ROOT"/}` so `$ROOT` is not treated as a pattern (SC2295). Neither was silenced with a `shellcheck disable` comment.
 
 ## [0.2.0]
 
