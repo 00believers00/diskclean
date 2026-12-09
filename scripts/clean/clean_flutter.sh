@@ -98,7 +98,7 @@ TOTAL=0
 # -print0 + read -d '' เพื่อให้ path ที่มีช่องว่างหรือขึ้นบรรทัดใหม่ไม่พัง
 # (เดิมใช้ find | xargs -n1 dirname | sort -u — แต่ละโฟลเดอร์มี pubspec.yaml ได้ตัวเดียว เลยไม่ต้อง uniq)
 while IFS= read -r -d '' _pubspec; do
-  PROJECTS[$TOTAL]="$(dirname "$_pubspec")"
+  PROJECTS[TOTAL]="$(dirname "$_pubspec")"
   TOTAL=$((TOTAL + 1))
 done < <(
   find "$ROOT" \
