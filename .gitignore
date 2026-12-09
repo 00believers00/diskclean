@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# report output (generated — ไม่ต้อง track)
+full_report.txt
+result.txt
+*.out
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# editor
+.vscode/
+.idea/
+*.swp
+
+# DiskCleanUI (SwiftPM build output)
+.build/
+*.app
+DerivedData/
+
+# local-only machine notes (real project names, pinned versions) — never commit
+NOTES.local.md
