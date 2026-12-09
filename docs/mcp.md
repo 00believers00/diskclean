@@ -93,4 +93,8 @@ Caches live in `~/Library/Caches/diskclean/` (`scan.json` and `report.json`). Ev
 - **"requires a different Python" or syntax errors.** The server is running under the system `python3` (3.9). Start it through `uv run`, as in the commands above, so `uv` supplies Python 3.10 or newer.
 - **`report` seems stuck.** It takes minutes. Use `disk_summary` or `scan` for a quick answer.
 
+### Writing a client
+
+Failures arrive as MCP errors with `is_error` set, so check that flag rather than looking for an `error` key in the body. A refused or expired `confirm_token`, ids that do not match the preview, a missing app or a timeout all raise. A `skipped` entry is not an error: it is how the server reports that an item is pinned, unknown or sudo-only, and the response is still a success. Relay it to the user instead of treating it as a failure.
+
 ← [README](../README.md)

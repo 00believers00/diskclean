@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 mcp = MCPServer("diskclean")
 
@@ -35,13 +36,15 @@ REPORT_TIMEOUT = 1800
 _PREVIEWS: dict[str, dict[str, Any]] = {}
 
 
-def _err(msg: str, stderr: str = "") -> dict:
-    return {"error": msg, "stderr": (stderr or "")[:2000]}
+def _err(msg: str, stderr: str = "") -> ToolError:
+    """Build a ToolError (callers `raise` it) so the client sees is_error=True."""
+    stderr = (stderr or "")[:2000]
+    return ToolError(f"{msg}\nstderr: {stderr}" if stderr else msg)
 
 
-def _missing_app() -> dict | None:
+def _check_app() -> None:
     if not APP.is_file() or not os.access(APP, os.X_OK):
-        return _err(
+        raise _err(
             f"DiskClean app binary not found at {APP}. Run "
             "`cd DiskCleanUI && bash make_app.sh` (or set DISKCLEAN_APP)."
         )
@@ -54,19 +57,19 @@ def _run_json(cmd: list[str], timeout: int) -> dict:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired as e:
         se = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
-        return _err(f"timed out after {timeout}s", se)
+        raise _err(f"timed out after {timeout}s", se)
     except Exception as e:  # noqa: BLE001
-        return _err(f"failed to run: {e}")
+        raise _err(f"failed to run: {e}")
     try:
         data = json.loads(p.stdout)
     except Exception:
-        return _err(f"exit {p.returncode}; output was not valid JSON", p.stderr or p.stdout)
+        raise _err(f"exit {p.returncode}; output was not valid JSON", p.stderr or p.stdout)
     if not isinstance(data, dict):
-        return _err("unexpected JSON shape", p.stderr)
+        raise _err("unexpected JSON shape", p.stderr)
     if "error" in data:
-        return _err(str(data["error"]), p.stderr)
+        raise _err(str(data["error"]), p.stderr)
     if p.returncode != 0:
-        return _err(f"exit {p.returncode}", p.stderr)
+        raise _err(f"exit {p.returncode}", p.stderr)
     return data
 
 
@@ -102,11 +105,8 @@ def _get_scan(refresh: bool) -> dict:
         c = _cache_read("scan.json")
         if c and _age(c) < SCAN_TTL:
             return {"data": c["data"], "cacheAgeSeconds": _age(c), "fromCache": True}
-    if (e := _missing_app()):
-        return e
+    _check_app()
     data = _run_json([str(APP), "--scan", "--json"], SCAN_TIMEOUT)
-    if "error" in data:
-        return data
     p = _cache_write("scan.json", data)
     return {"data": data, "cacheAgeSeconds": _age(p), "fromCache": False}
 
@@ -122,7 +122,7 @@ def disk_summary() -> dict:
         parts = p.stdout.strip().splitlines()[-1].split()
         total, used, avail = int(parts[1]), int(parts[2]), int(parts[3])
     except Exception as e:  # noqa: BLE001
-        return _err(f"df failed: {e}")
+        raise _err(f"df failed: {e}")
     out: dict[str, Any] = {
         "volume": "/System/Volumes/Data",
         "totalKB": total, "usedKB": used, "freeKB": avail,
@@ -143,8 +143,6 @@ def scan(refresh: bool = False) -> dict:
     Read-only. Item ids returned here are the only ids accepted by
     preview_clean."""
     r = _get_scan(refresh)
-    if "error" in r:
-        return r
     return {**r["data"], "cacheAgeSeconds": r["cacheAgeSeconds"], "fromCache": r["fromCache"]}
 
 
@@ -154,8 +152,6 @@ def list_pins() -> dict:
     reasons in `pinnedBy`) plus each group's `missing` entries. Read-only.
     Instant if a scan cache exists, otherwise it scans first (~25s)."""
     r = _get_scan(False)
-    if "error" in r:
-        return r
     d = r["data"]
     pinned = [
         {k: i.get(k) for k in ("id", "name", "group", "sizeKB", "locked", "lockedReason", "pinnedBy")}
@@ -180,10 +176,8 @@ def report(refresh: bool = False) -> dict:
         if c and _age(c) < REPORT_TTL:
             return {**c["data"], "cacheAgeSeconds": _age(c), "fromCache": True}
     if not REPORT_SCRIPT.is_file():
-        return _err(f"report script not found at {REPORT_SCRIPT}")
+        raise _err(f"report script not found at {REPORT_SCRIPT}")
     data = _run_json(["python3", str(REPORT_SCRIPT), "--json"], REPORT_TIMEOUT)
-    if "error" in data:
-        return data
     p = _cache_write("report.json", data)
     return {**data, "cacheAgeSeconds": _age(p), "fromCache": False}
 
@@ -221,13 +215,10 @@ def preview_clean(ids: list[str]) -> dict:
     locked or manual items are refused) and a single-use `confirm_token`
     valid for 10 minutes. Show this to the user and get their approval before
     calling clean."""
-    if (e := _missing_app()):
-        return e
+    _check_app()
     if (bad := _valid_ids(ids)):
-        return _err(bad)
+        raise _err(bad)
     d = _run_json(_clean_cmd(ids, False), SCAN_TIMEOUT)
-    if "error" in d:
-        return d
     processed = d.get("processed", [])
     resolved = {i["id"] for i in processed}
     now = time.time()
@@ -258,20 +249,17 @@ def clean(ids: list[str], confirm_token: str) -> dict:
     redo = "Call preview_clean again and show the user the result."
     v = _PREVIEWS.get(confirm_token)
     if v is None:
-        return _err(f"Unknown or already-used confirm_token. {redo}")
+        raise _err(f"Unknown or already-used confirm_token. {redo}")
     if v["expires"] < time.time():
         del _PREVIEWS[confirm_token]
-        return _err(f"confirm_token expired. {redo}")
+        raise _err(f"confirm_token expired. {redo}")
     if (bad := _valid_ids(ids)):
-        return _err(bad)
+        raise _err(bad)
     if set(ids) != set(v["ids"]):
-        return _err(f"ids do not match the previewed set. {redo}")
-    if (e := _missing_app()):
-        return e
+        raise _err(f"ids do not match the previewed set. {redo}")
+    _check_app()
     del _PREVIEWS[confirm_token]  # single use, even if the run fails
     d = _run_json(_clean_cmd(sorted(v["ids"]), True), SCAN_TIMEOUT)
-    if "error" in d:
-        return d
     _CACHE_INVALIDATE()
     return d
 

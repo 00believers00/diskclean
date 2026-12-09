@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clean_node.sh`: removed an unused `TOTAL_FREED` variable, and the confirmation prompt now uses `read -r` so backslashes in the answer are not altered.
 - `clean_flutter.sh` broke on project paths containing spaces or newlines, like `clean_rust.sh` before it. It found `pubspec.yaml` files with `find | xargs -n1 dirname | sort -u` (ShellCheck SC2038); it now uses `find -print0 | sort -z` read through a `while IFS= read -r -d ''` loop. A prefix strip, `${proj#$ROOT/}`, is now `${proj#"$ROOT"/}` so `$ROOT` is not treated as a pattern (SC2295). Neither was silenced with a `shellcheck disable` comment.
 - `clean_flutter.sh` used `PROJECTS[$TOTAL]=`, but an array subscript is already an arithmetic context, so the `$` was unnecessary (ShellCheck SC2004). It is now `PROJECTS[TOTAL]=`. This was the last finding in the CI shellcheck job.
+- MCP tool failures were returned as successful results containing an `error` field, so MCP's `is_error` flag was false. A client checking that flag could read a refused `clean` as a success and tell the user something was deleted when nothing was. Failures (a bad, used or expired `confirm_token`, ids that do not match the preview, a missing app, a timeout, a non-zero exit) now raise `ToolError`. `skipped` entries deliberately still come back as normal results, since a pinned item being refused is information for the model to relay, not a failure.
 
 ## [0.2.0]
 

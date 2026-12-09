@@ -93,4 +93,8 @@ cache อยู่ที่ `~/Library/Caches/diskclean/` (`scan.json` และ
 - **"requires a different Python" หรือ syntax error** server กำลังรันด้วย `python3` ของระบบ (3.9) ให้เริ่มผ่าน `uv run` ตามคำสั่งข้างบน เพื่อให้ `uv` จัด Python 3.10 ขึ้นไปให้
 - **`report` ดูเหมือนค้าง** มันใช้เวลาหลายนาที ถ้าต้องการคำตอบเร็วให้ใช้ `disk_summary` หรือ `scan`
 
+### เขียน client
+
+ความล้มเหลวมาในรูป MCP error ที่ตั้ง `is_error` ไว้ ให้ตรวจแฟลกนั้น ไม่ใช่มองหา key `error` ใน body `confirm_token` ที่ถูกปฏิเสธหรือหมดอายุ, id ที่ไม่ตรงกับ preview, ไม่พบแอป หรือ timeout จะเกิดเป็น error ทั้งหมด ส่วนรายการใน `skipped` ไม่ใช่ error: เป็นวิธีที่ server รายงานว่ารายการนั้นถูก pin, ไม่รู้จัก หรือต้องใช้ sudo และการตอบกลับยังถือว่าสำเร็จ ให้บอกผู้ใช้ตามนั้น ไม่ใช่ถือว่าเป็นความล้มเหลว
+
 ← [README](../README.th.md)
