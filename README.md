@@ -15,6 +15,7 @@ In the author's last real run it took free space from 77 GiB to 183 GiB, a gain 
 - **Report scripts** (Python 3, no dependencies) scan well-known space hogs and print sizes plus the command to reclaim each one.
 - **Clean scripts** (bash) remove build output from every Flutter, Node and Rust project under a folder you choose.
 - **DiskCleanUI** is a native menu-bar and window app that scans, groups results by risk tier, and cleans with a *Dry run* switch.
+- **MCP server** (Python, run with `uv`) lets an AI assistant query disk space and clean it, with a preview and a confirm token before anything is deleted: [docs/mcp.md](docs/mcp.md).
 - **Reference docs** explain why `df` and `du` often disagree, so you read the numbers correctly before deleting: [docs/reading-disk-usage.md](docs/reading-disk-usage.md).
 
 <!-- TODO: add a screenshot of DiskCleanUI, e.g. docs/images/app.png -->
@@ -68,6 +69,7 @@ The rest of the commands and options are in [docs/cli.md](docs/cli.md) and [docs
 
 - [Command line](docs/cli.md): the report scripts, the clean scripts and their flags, and how the output language is chosen.
 - [The app](docs/app.md): DiskCleanUI, scanning, Dry run, and the Versions section.
+- [MCP server](docs/mcp.md): let an AI assistant query and clean disk space, how to install it, and how deleting is guarded.
 - [Cleanup recipes](docs/recipes.md): where the space usually goes, plus copy-paste commands for each risk tier.
 - [Reading disk usage correctly](docs/reading-disk-usage.md): the `df /` trap, sparse files, `du` overcounting hardlinks, root-only space, APFS snapshots and containers.
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). History: [CHANGELOG.md](CHANGELOG.md).

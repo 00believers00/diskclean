@@ -33,11 +33,22 @@ final class I18n: ObservableObject {
     /// Read by `L(_:_:)` from any actor, so it is kept in step with `lang`.
     nonisolated(unsafe) fileprivate static var current: Lang = .en
 
+    private var persists = true
+
     @Published var lang: Lang {
         didSet {
             I18n.current = lang
-            UserDefaults.standard.set(lang.rawValue, forKey: I18n.defaultsKey)
+            if persists { UserDefaults.standard.set(lang.rawValue, forKey: I18n.defaultsKey) }
         }
+    }
+
+    /// Set the language for this process only, leaving the saved preference alone.
+    /// Headless runs (--scan/--clean --json) and the selftest use this: they must not
+    /// change what the GUI shows next time, even if the process is killed mid-run.
+    func setTransient(_ l: Lang) {
+        persists = false
+        lang = l
+        persists = true
     }
 
     private init() {

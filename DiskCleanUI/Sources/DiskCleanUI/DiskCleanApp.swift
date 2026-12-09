@@ -4,6 +4,10 @@ import SwiftUI
 struct DiskCleanApp: App {
     @StateObject private var state = AppState()
 
+    init() {
+        if Headless.active { NSApplication.shared.setActivationPolicy(.prohibited) }
+    }
+
     var body: some Scene {
         WindowGroup("DiskClean", id: "main") {
             MainWindow().environmentObject(state)

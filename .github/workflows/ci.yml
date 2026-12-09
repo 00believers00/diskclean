@@ -32,3 +32,12 @@ jobs:
       - name: swift build DiskCleanUI
         working-directory: DiskCleanUI
         run: swift build
+
+  mcp-smoke:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: MCP server smoke test
+        working-directory: mcp
+        run: uv run python tests/smoke.py

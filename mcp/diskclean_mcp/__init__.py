@@ -1,0 +1,1 @@
+"""DiskClean MCP server."""

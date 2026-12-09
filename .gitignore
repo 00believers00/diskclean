@@ -28,3 +28,6 @@ DerivedData/
 
 # local-only machine notes (real project names, pinned versions) — never commit
 NOTES.local.md
+
+# uv virtualenv (mcp/uv.lock stays tracked)
+mcp/.venv/

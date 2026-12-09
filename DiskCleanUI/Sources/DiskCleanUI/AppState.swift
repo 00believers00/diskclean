@@ -46,7 +46,8 @@ final class AppState: ObservableObject {
 
     init() {
         Task { await refreshDisk() }
-        DispatchQueue.main.async { [weak self] in self?.setupLifecycle() }
+        if !Headless.active { DispatchQueue.main.async { [weak self] in self?.setupLifecycle() } }
+        headlessStartIfRequested()
         if let i = CommandLine.arguments.firstIndex(of: "--lifecycle-test"), i + 1 < CommandLine.arguments.count {
             let f = CommandLine.arguments[i + 1]
             Task { await lifecycleTest(f) }
@@ -327,7 +328,7 @@ final class AppState: ObservableObject {
         if CommandLine.arguments.contains("--both-langs") {
             // Same stored items, resolved under each language: proves the strings are not frozen at scan time.
             for lang in Lang.allCases {
-                I18n.shared.lang = lang
+                I18n.shared.setTransient(lang)
                 print("--- LANG \(lang.rawValue) (same scan results) ---")
                 for it in items.prefix(12) { print("  \(it.name.s) | \(it.lockedReason?.s ?? it.note?.s ?? "-")") }
                 for g in groups { print("  GROUP \(g.title.s) | \(g.warning?.s ?? "-") | missingTitle=\(g.missingTitle.s)") }

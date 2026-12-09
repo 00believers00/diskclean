@@ -4,9 +4,31 @@ macOS System Data - Full Report
 รวมทุกหมวดในรันเดียว
 """
 
+import argparse
+import datetime
+import json
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+parser = argparse.ArgumentParser(
+    description="Scan this Mac for the biggest disk hogs (dev tools, caches, app data) "
+                "and print a ranked report. Read-only: nothing is deleted.",
+)
+parser.add_argument(
+    "--json", action="store_true",
+    help="print machine-readable JSON (sizes in KB) on stdout instead of the "
+         "human-readable report; progress messages go to stderr",
+)
+args = parser.parse_args()
+
+# In --json mode stdout must carry only the JSON document, so every print()
+# below (progress lines, banner) is sent to stderr; the JSON is written to the
+# real stdout at the end.
+_real_stdout = sys.stdout
+if args.json:
+    sys.stdout = sys.stderr
 
 def human_size(b):
     for u in ['B','KB','MB','GB','TB']:
@@ -539,6 +561,54 @@ results["Fonts"] = {"size": sum(dir_size(p) for p in font_paths if path_exists(p
 
 sorted_r = sorted(results.items(), key=lambda x: x[1].get("size",0), reverse=True)
 grand = sum(v.get("size",0) for _, v in sorted_r)
+
+if args.json:
+    # results sizes are in bytes (dir_size returns du KB * 1024); emit KB.
+    def _kb(b):
+        return int(b) // 1024
+
+    # English wording for names that contain Thai; names not listed here are
+    # already English (or are paths/versions/app names) and are emitted as
+    # identical {"en", "th"} pairs. Keys are the script's own names, unchanged.
+    EN_CATEGORY = {
+        "Android NDK (อยู่ใน Android SDK)": "Android NDK (inside the Android SDK)",
+    }
+    EN_BREAKDOWN = {
+        "Docker.raw (ใช้จริงบนดิสก์)": "Docker.raw (actual size on disk)",
+    }
+
+    def _bi(name, table):
+        return {"en": table.get(name, name), "th": name}
+
+    categories = []
+    for name, data in sorted_r:
+        size = data.get("size", 0)
+        if size == 0 and "note" not in data and "count" not in data:
+            continue
+        if "detail" in data:
+            pairs = list(data["detail"].items())
+        elif "top" in data:
+            pairs = list(data["top"])
+        else:
+            pairs = []
+        count = data.get("count")
+        categories.append({
+            "name": _bi(name, EN_CATEGORY),
+            "sizeKB": _kb(size),
+            "count": count if count else None,
+            "note": data.get("note") or None,
+            "breakdown": [{"name": _bi(str(k).strip(), EN_BREAKDOWN), "sizeKB": _kb(v)} for k, v in pairs],
+        })
+    categories.sort(key=lambda c: c["sizeKB"], reverse=True)
+    doc = {
+        "schemaVersion": 1,
+        "generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "categories": categories,
+    }
+    json.dump(doc, _real_stdout, ensure_ascii=False)
+    _real_stdout.write("\n")
+    _real_stdout.flush()
+    sys.exit(0)
 
 print("\n" + "="*62)
 print("  📊 FULL SYSTEM DATA REPORT")

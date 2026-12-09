@@ -18,6 +18,7 @@
 - **สคริปต์ report** (Python 3 ไม่ต้องลง library) สแกนที่กินที่ที่เจอบ่อย พิมพ์ขนาด พร้อมคำสั่งเอาคืน
 - **สคริปต์ clean** (bash) ลบ build ของทุกโปรเจกต์ Flutter / Node / Rust ใต้โฟลเดอร์ที่เลือก
 - **DiskCleanUI** แอป menu bar + หน้าต่าง สแกน แบ่งตามระดับความเสี่ยง และลบได้พร้อมสวิตช์ *Dry run*
+- **MCP server** (Python รันด้วย `uv`) ให้ผู้ช่วย AI ตรวจและล้างพื้นที่ดิสก์ได้ โดยต้อง preview และมี confirm token ก่อนลบทุกครั้ง: [docs/mcp.th.md](docs/mcp.th.md)
 - **เอกสารอ้างอิง** อธิบายว่าทำไม `df` กับ `du` ไม่ตรงกัน จะได้อ่านเลขถูกก่อนลบ: [docs/reading-disk-usage.th.md](docs/reading-disk-usage.th.md)
 
 <!-- TODO: ใส่ screenshot ของ DiskCleanUI เช่น docs/images/app.png -->
@@ -71,6 +72,7 @@ cd DiskCleanUI && bash make_app.sh
 
 - [บรรทัดคำสั่ง](docs/cli.th.md): สคริปต์ report, สคริปต์ clean พร้อมตัวเลือก และวิธีเลือกภาษาของผลลัพธ์
 - [แอป](docs/app.th.md): DiskCleanUI, การสแกน, Dry run และส่วนเวอร์ชัน
+- [MCP server](docs/mcp.th.md): ให้ผู้ช่วย AI ตรวจและล้างพื้นที่ดิสก์ วิธีติดตั้ง และการป้องกันการลบ
 - [สูตรลบ](docs/recipes.th.md): พื้นที่มักหายไปไหน พร้อมคำสั่งคัดลอกไปใช้ได้ตามระดับความเสี่ยง
 - [อ่านเลขดิสก์ให้ถูกก่อนลบ](docs/reading-disk-usage.th.md): กับดัก `df /`, sparse file, `du` นับ hardlink เกิน, ที่ต้องใช้ root, APFS snapshot และ container
 - ร่วมพัฒนา: [CONTRIBUTING.th.md](CONTRIBUTING.th.md) ประวัติเวอร์ชัน: [CHANGELOG.th.md](CHANGELOG.th.md)
